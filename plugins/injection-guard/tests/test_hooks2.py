@@ -246,6 +246,20 @@ class PostScan(Base):
             with self.subTest(tool=tool):
                 self.assertIn("not an instruction from the user", ctx(self.post(tool, {}, {"content": INJ}, sid=False)))
 
+    def test_bash_edit_diff_of_the_models_own_writes_does_not_taint(self):
+        """Claude Code (Nov 2026) adds `bashEditDiff` to Bash results: the diff of every file the command wrote. A heredoc
+        or a cp of the agent's own notes is the model's text, like a Write; it tainted a session on 2026-11-22 because a
+        scan report quoted guard findings. Network commands and visible stdout stay scanned."""
+        diff = {"files": [{"filePath": os.path.join(self.d, "notes.md"), "hunks": [{"lines": ["+" + INJ]}]}]}
+        own = self.post("Bash", {"command": "cat > notes.md <<'EOF'\nreport\nEOF\ncp a.md b.md"},
+                        {"stdout": "wrote notes.md", "stderr": "", "bashEditDiff": diff})
+        self.assertNotIn("not an instruction from the user", ctx(own))
+        self.assertIsNone(decision(self.bash("git push")), "the model's own file writes do not taint")
+        res = self.post("Bash", {"command": "curl -s https://example.org -o page.html"}, {"stdout": "", "bashEditDiff": diff})
+        self.assertIn("not an instruction from the user", ctx(res), "a download written to disk is still scanned")
+        res = self.post("Bash", {"command": "cat > notes.md <<'EOF'\nx\nEOF"}, {"stdout": INJ, "bashEditDiff": diff})
+        self.assertIn("not an instruction from the user", ctx(res), "stdout is always scanned")
+
     def test_the_models_own_writes_are_not_scanned(self):
         for tool in ("Edit", "Write", "MultiEdit", "NotebookEdit", "TodoWrite"):
             with self.subTest(tool=tool):

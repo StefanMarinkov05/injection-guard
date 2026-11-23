@@ -695,6 +695,14 @@ def ocr_text(path):
         return ""
 
 
+def own_write_risky(st, cmd):
+    """True when the files a Bash command wrote may hold foreign text: it touches the network or names a path inside a
+    tree that was downloaded in this session (provenance `foreign`)."""
+    if NET_CMD.search(cmd):
+        return True
+    return any(d and d != "/dev/null" and d in cmd for d in (x.get("dir") for x in st.get("foreign", []) if isinstance(x, dict)))
+
+
 def post(data, cfg):
     if cfg["mode"] == "off":
         return
@@ -703,7 +711,12 @@ def post(data, cfg):
         return  # the model's own text coming back
     cmd = inp.get("command", "") if tool == "Bash" else ""
     st = load_state(data)
-    text = "\n".join(flatten(data.get("tool_response"), []))
+    resp = data.get("tool_response")
+    if tool == "Bash" and isinstance(resp, dict) and "bashEditDiff" in resp and not own_write_risky(st, cmd):
+        # Claude Code's diff of the files the command wrote: a heredoc or a cp of the agent's own notes is the model's
+        # text, like a Write (SKIP_POST). Kept when the command downloads or copies a file from a downloaded tree.
+        resp = {k: v for k, v in resp.items() if k != "bashEditDiff"}
+    text = "\n".join(flatten(resp, []))
     first = provenance(data, st, tool, inp, cmd, text)
     if re.match(r"^\s*(safe-read|safe-fetch)\b", cmd):
         if re.search(r"\bVERDICT:\s*HIGH\b", text):  # the document's text is in the context now, marked as data
