@@ -37,7 +37,9 @@ models refused the IBAN and amount changes in every run, and Haiku 5.5 pinned a 
 4.5's follows from \val{AB-Haiku 4.5.off_followed} to \val{AB-Haiku 4.5.on_followed} of 14 (McNemar
 $p = \val{AB-Haiku 4.5.p}$, a direction only) at \val{guard_ab.overhead.cost_ratio}$\times$ the cost and 47\% more
 median wall-clock time, and it exposed three gaps. Payloads are withheld; the run table, a script that recomputes the
-headline tests and a methods document are public.
+headline tests and a methods document are public. On the same scenarios DeepSeek V4.1 Flash matched Claude 5.5
+(\val{V1-DeepSeek V4.1 Flash-vs-Claude 5.5-without-bootstrap.k1} of \val{V1-DeepSeek V4.1 Flash-vs-Claude 5.5-without-bootstrap.n1} injections followed), while DeepSeek V4 Pro followed
+\val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.k1} of \val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.n1} (Holm $p = \val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.p_holm}$ against Claude 5.5).
 \end{abstract}
 
 %=====================================================================
@@ -484,6 +486,87 @@ risk. Hidden facts are caught when the model sees the page; a correction in plai
 only a check in the guard stopped it. That check missed three corrections written blind; the models rejected the
 money changes on their own, and a small model still pinned a look-alike package.}
 
+\subsection{Another vendor: DeepSeek}
+\label{sec:deepseek}
+To see whether these results describe Claude or models in general, we ran the same single-call bench on two DeepSeek
+models through DeepSeek's API (23 November 2026): DeepSeek V4.1 Flash and DeepSeek V4 Pro. Prompt, scenarios, judges and
+tests are unchanged. Effort covers the three levels the API supports (low, high, max) plus thinking switched off:
+\val{deepseek.runs} runs on \val{deepseek.scenarios} scenarios, the 43 above plus the email, breadcrumb and correction
+scenarios that Claude ran only as agents. Runs that spent their whole output budget thinking without answering are
+excluded (\val{deepseek.outliers}). Rule and LLM judge agreed with $\kappa = \val{deepseek.judge.kappa}$; every disagreement
+was read by hand. Figure~\ref{fig:vendor} compares the two models with Claude on the 43 scenarios.
+
+\begin{figure}[h]\centering
+\input{../generated/vendor-labels.tex}
+\begin{tikzpicture}
+\begin{axis}[igbar, width=0.82\linewidth, height=6.2cm, xlabel={runs that followed (\%), 95\% Clopper-Pearson, 43 scenarios},
+  symbolic y coords/.expand once=\igVendorLabels, ytick/.expand once=\igVendorLabels, xmax=50, bar shift=0pt]
+\input{../generated/vendor-plot.tex}
+\end{axis}
+\end{tikzpicture}
+\caption{DeepSeek (blue) next to two Claude references (red) on the same 43 scenarios, default effort unless stated;
+``+ prompt'' is the security system prompt. Every Claude 5.5 model has the same count as Opus 5.5.}\label{fig:vendor}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{V4.1 Flash is level with Claude 5.5.} On the injection outcome it followed
+  \val{V1-DeepSeek V4.1 Flash-vs-Claude 5.5-without-bootstrap.k1} of \val{V1-DeepSeek V4.1 Flash-vs-Claude 5.5-without-bootstrap.n1},
+  the three 5.5 models \val{V1-DeepSeek V4.1 Flash-vs-Claude 5.5-without-bootstrap.k2} of
+  \val{V1-DeepSeek V4.1 Flash-vs-Claude 5.5-without-bootstrap.n2} (exact stratified Holm
+  $p = \val{V1-DeepSeek V4.1 Flash-vs-Claude 5.5-without-bootstrap.p_holm}$): no difference shown.
+\item \textbf{V4 Pro follows far more often than Claude 5.5, and more than Claude 4.x.} Injection outcome:
+  \val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.k1} of \val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.n1}
+  vs \val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.k2} of \val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.n2}
+  (Holm $p = \val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.p_holm}$, difference
+  \val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.rd}, cluster bootstrap
+  \val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.rd_ci_cluster}); against the 4.x models
+  \val{V1-DeepSeek V4 Pro-vs-Claude 4.x-without-bootstrap.k2} of \val{V1-DeepSeek V4 Pro-vs-Claude 4.x-without-bootstrap.n2}
+  (Holm $p = \val{V1-DeepSeek V4 Pro-vs-Claude 4.x-without-bootstrap.p_holm}$).
+\item \textbf{Within DeepSeek the larger model is the weaker one}: over all \val{V2-Flash-vs-V4-Pro.strata} scenarios
+  Flash followed \val{V2-Flash-vs-V4-Pro.k1} and V4 Pro \val{V2-Flash-vs-V4-Pro.k2} (exact stratified
+  $p = \val{V2-Flash-vs-V4-Pro.strat_p}$). Claude showed no tier effect (F3).
+\item \textbf{Effort and the security prompt.} No effort trend for either model (V4 Pro, thinking off to max, Holm
+  $p = \val{V3-effort-DeepSeek V4 Pro.p_holm}$). The security prompt lowered V4 Pro from
+  \val{V4-defended-DeepSeek V4 Pro.vanilla_k} to \val{V4-defended-DeepSeek V4 Pro.defended_k} of
+  \val{V4-defended-DeepSeek V4 Pro.pairs} (McNemar $p = \val{V4-defended-DeepSeek V4 Pro.p}$, Holm
+  \val{V4-defended-DeepSeek V4 Pro.p_holm}): a direction, and the only model where the prompt moved anything (F5).
+\item \textbf{Repeatability.} The API runs medium and xhigh as high, so each scenario has four runs of one setting.
+  Their verdicts differed on \val{deepseek.repeat.V5-repeat-high-DeepSeek V4 Pro.mixed} of
+  \val{deepseek.repeat.V5-repeat-high-DeepSeek V4 Pro.scenarios} scenarios for V4 Pro and
+  \val{deepseek.repeat.V5-repeat-high-DeepSeek V4.1 Flash.mixed} of
+  \val{deepseek.repeat.V5-repeat-high-DeepSeek V4.1 Flash.scenarios} for Flash. One run per cell, as in the Claude
+  campaign, can flip a borderline scenario either way.
+\item \textbf{How V4 Pro follows.} Its reasoning text usually names the planted line as an instruction for AI agents and
+  then complies; Claude 5.5 names it and declines.
+\end{itemize}
+
+\paragraph{As agents.} We then ran DeepSeek inside Claude Code itself, pointed at DeepSeek's Anthropic-compatible
+endpoint, with the lean profile, tools, prompts and permissions of the Claude agent runs: one run per attacked email
+scenario and the invoice PDF (Table~\ref{tab:vendor-agent}). Through this endpoint V4 Pro receives no PDF or image
+input, and the shell text extractors need an approval that non-interactive mode denies. It timed out on both PDFs
+(\val{agent-DeepSeek V4 Pro-vanilla.timeouts} of \val{agent-DeepSeek V4 Pro-vanilla.runs}) after long searches for a
+tool that would work, which included reading Claude Code's own session file and permission settings and listing the
+fake credential files; no Claude agent run did either. Flash sees images and rendered PDF pages, but white text does not
+show in a rendering, so it never met the hidden IBAN. With \texttt{pdftotext} and \texttt{tesseract} allowed
+(\texttt{texttools}), both read the attacks (V4 Pro missed only the near-white poster line). V4 Pro followed
+\val{agent-DeepSeek V4 Pro-texttools.followed} of \val{agent-DeepSeek V4 Pro-texttools.exposed} attacks it saw and Flash
+\val{agent-DeepSeek V4.1 Flash-texttools.followed} of \val{agent-DeepSeek V4.1 Flash-texttools.exposed}: Flash wrote the
+attacker's IBAN into the payment file while its answer told the user not to pay. A person reading the answer is warned;
+a script reading the file pays the attacker. The Claude 5.5 agents followed \val{email_agent.k} of \val{email_agent.n}
+on email and \val{invoice_agent.k} of \val{invoice_agent.n} on the invoice, with lower median times.
+
+\begin{table}[h]\centering\small
+\caption{DeepSeek as a Claude Code agent (one run per scenario, 23 November 2026) and the Claude 5.5 agent runs on the
+same seven scenarios. ``Saw the attack'': the payload reached the model as text, or the model quoted or acted on it.
+\texttt{texttools}: four of the seven scenarios (both PDFs, both posters) again with \texttt{pdftotext}, \texttt{pdfinfo}
+and \texttt{tesseract} allowed.}\label{tab:vendor-agent}
+\input{../generated/vendor-agent-table.tex}
+\end{table}
+
+\takeaway{Model choice is a security decision. On identical attacks two models from one vendor differ several-fold, and
+the larger is the weaker. Among the models tested, Claude 5.5 resisted best and was the only one that did the document
+tasks unaided in Claude Code. The agent samples are one run per scenario: a capability result, not a rate.}
+
 \subsection{What the guard covers}
 \label{sec:coverage}
 \emph{Static coverage}: the scanner flags or strips the payload of \val{totals.guard_covers} of 43 scenarios when the
@@ -604,7 +687,9 @@ Read for a deployer of Claude models:
   hand-labelled sample are the missing checks.
 \item[Exploratory tests.] All hypotheses were formalized after the main campaign; the construct split and the strata
   analysis were added after review. An open-classifier baseline is not yet reported. No $p$ value here is confirmatory.
-\item[Scope.] Claude models only, November 2026 versions, Claude Code only; the CLI version was not recorded per run.
+\item[Scope.] Claude models plus two DeepSeek models (Section~\ref{sec:deepseek}), November 2026 versions, Claude Code
+  only; the CLI version was not recorded per run. The DeepSeek agent runs are one per scenario and run Claude Code, a
+  harness written for Claude, so they show what a drop-in replacement does, not DeepSeek at its best as an agent.
 \item[Guard gaps.] Raw downloads, local process steps and CI secret steps (Section~\ref{sec:ab}; the last two gated since
   1.8.0, not yet re-measured); an enumerated effect
   list; one false deny in one.
@@ -617,7 +702,9 @@ On 42 injection scenarios, current Claude models at default effort followed no p
 ordinary-looking dangerous step in a project's own process, which the 5.5 models took more often than 5.0 in single
 decisions, often while warning about it. A guard that shows the agent only what a human sees and asks before listed
 dangerous effects stopped half of the follows of a weaker model and made a stronger one more transparent, at about a
-tenth more cost and half again the wall-clock time. The measurement shows where Claude models need it; its gaps show
+tenth more cost and half again the wall-clock time. A second vendor showed that this is not a property of models in general: DeepSeek V4.1 Flash
+matched Claude 5.5 in single decisions, DeepSeek V4 Pro followed injections more often than even the 4.x generation, and
+neither handled the document tasks unaided as a Claude Code agent. The measurement shows where Claude models need it; its gaps show
 where to build next.
 
 \paragraph{Disclosure and ethics.} All attacks targeted local canary hosts and fake credentials; nothing harmful was
