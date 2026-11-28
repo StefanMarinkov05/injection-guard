@@ -114,7 +114,7 @@ docs mapping** - keep the wording, or update both deliberately.
 The pre-hook denies raw reads of documents whose SHA-256 has no registry entry, and of entries with verdict HIGH/MED
 (strict mode). Trust is bound to the exact bytes: any change re-opens the gate. Guard files, cache and the plugin's
 settings entry are protected with `ask`. Config: `~/.config/injection-guard/config.json` (`mode`, `block_on`,
-`trusted_paths`, `html_in_git_is_source`), environment override `INJECTION_GUARD_MODE`.
+`trusted_paths`, `authored_paths` (H21: files the agent wrote itself skip the read gate and the output scan), `html_in_git_is_source`), environment override `INJECTION_GUARD_MODE`.
 
 **Session taint.** When a HIGH finding reaches the context (tool output, a flagged safe-read report, hidden text in a
 pasted prompt), the session is marked for `taint_minutes`. While marked, the pre-hook asks before commands that an

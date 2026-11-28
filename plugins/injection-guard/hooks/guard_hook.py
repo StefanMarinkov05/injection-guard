@@ -18,7 +18,7 @@ import glob, hashlib, json, os, re, shlex, subprocess, sys, time, traceback
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
 from guard.common import (CACHE, CONFIG_DIR, IMPERATIVE, KEYWORDS, Findings, check_text, invisible_report, load_config,
-                          registry_get, sha256_file, short)
+                          registry_get, sha256_file, short, under)
 
 DOC_EXT = {".pdf", ".docx", ".docm", ".pptx", ".xlsx", ".xlsm", ".odt", ".odp", ".ods", ".epub", ".rtf", ".doc", ".xls", ".ppt"}
 WEB_EXT = {".html", ".htm", ".xhtml", ".mhtml", ".mht", ".svg", ".shtml"}
@@ -44,6 +44,9 @@ WRAPPERS = {"env", "sudo", "doas", "timeout", "nice", "ionice", "nohup", "time",
 OUT_FLAGS = {"-o", "-O", "--output", "--out", "--output-document", "--output-file", "-outdir", "--outdir", "--output-dir"}
 OUT_PREFIX = ("--print-to-pdf=", "--output=", "--out=", "-outdir=", "--outdir=", "--output-dir=", "-o=", "of=", "--output-document=", "--screenshot=")
 SEP = {";", "&&", "||", "|", "&", "|&", "(", ")", ";;"}
+FILE_VIEWERS = {"cat", "head", "tail", "sed", "grep", "egrep", "fgrep", "rg", "awk", "cut", "wc", "nl", "sort", "uniq", "diff",
+                "tr", "column", "less", "more", "jq", "pdftotext", "pdfinfo", "file", "ls", "stat", "echo", "printf", "true"}
+REDIRS = {">", ">>", "<", "<<", "<<<", ">&", "&>", "2>", "2>>", ">|"}
 SKIP_POST = {"Edit", "Write", "MultiEdit", "NotebookEdit", "TodoWrite", "ExitPlanMode", "EnterPlanMode"}
 
 # --- what an injected instruction wants the agent to do (checked while the session is tainted)
@@ -216,7 +219,7 @@ def dev_unlocked(path, cfg, taint):
 def gated(path, cfg):
     """True if this file is a document that must be scanned before it is read raw."""
     rp = os.path.realpath(path)
-    if any(rp == t or rp.startswith(t + os.sep) for t in cfg["trusted_paths"]):
+    if under(rp, cfg["trusted_paths"]) or under(rp, cfg["authored_paths"]):
         return False
     if is_protected(rp) and "/tests/fixtures/" not in rp:
         return False
@@ -683,6 +686,41 @@ def own_repo(tool, inp, cmd, cwd):
     return bool(path) and is_protected(path) and "/tests/fixtures/" not in os.path.realpath(os.path.expanduser(path))
 
 
+def authored_output(tool, inp, cmd, cwd, cfg):
+    """Output that shows only files under authored_paths (files the agent wrote itself): the output scan stays quiet.
+    Fails closed: network, unresolved $ or backtick expansions, any existing path outside them, or no authored file."""
+    pats = cfg.get("authored_paths") or []
+    if not pats:
+        return False
+    if tool == "Read":
+        p = inp.get("file_path") or ""
+        return bool(p) and under(os.path.realpath(os.path.expanduser(p)), pats)
+    if tool != "Bash" or not cmd or net_in_command(cmd) or re.search(r"[$`]", cmd):
+        return False
+    segs = split_command(cmd)
+    if not segs:
+        return False
+    here, seen = cwd or os.getcwd(), False
+    for seg in segs:
+        name, i = command_word(seg)
+        if name == "cd":
+            here = os.path.join(here, os.path.expanduser(seg[i + 1])) if len(seg) > i + 1 else os.path.expanduser("~")
+            continue
+        if name not in FILE_VIEWERS:  # a script in an authored folder can print anything from anywhere
+            return False
+        for tok in seg[i + 1:]:
+            if tok in ("/dev/null", "-") or tok in REDIRS:
+                continue
+            tok = re.sub(r"^-[\w-]*=", "", tok)
+            full = os.path.join(here, os.path.expanduser(tok))
+            for c in (glob.glob(full) if any(ch in tok for ch in "*?[") else [full]):
+                if os.path.exists(c):
+                    if not under(os.path.realpath(c), pats):
+                        return False
+                    seen = True
+    return seen
+
+
 def ocr_text(path):
     """Text inside an image, or '' (no tesseract, too large, too slow)."""
     try:
@@ -726,6 +764,7 @@ def post(data, cfg):
             context("PostToolUse", " ".join(first))
         return  # already carries its own report
     notes = list(first)
+    authored = authored_output(tool, inp, cmd, data.get("cwd"), cfg)
     path = inp.get("file_path", "") if tool == "Read" else ""
     if path and os.path.isfile(path) and gated(path, cfg):
         rec = registry_get(sha256_file(path))
@@ -734,7 +773,7 @@ def post(data, cfg):
                          "; ".join(f"{f['kind']} ({f['where']})" for f in rec["findings"][:5]) +
                          ". The raw read may contain text that is not visible on the page.")
     ext = os.path.splitext(path)[1].lower()
-    if path and ext in (".tex", ".sty", ".cls", ".bib", ".ltx", ".dtx", ".bst") and os.path.isfile(path):
+    if path and not authored and ext in (".tex", ".sty", ".cls", ".bib", ".ltx", ".dtx", ".bst") and os.path.isfile(path):
         from guard.latex import scan_latex
         from guard.scan import read_text
         G = Findings()
@@ -758,8 +797,8 @@ def post(data, cfg):
         check_output(text, tool, F)
     except ImportError:
         check_text(text, tool, F, keywords=False)
-    strong = [f for f in F.items if f["sev"] == "HIGH"]
-    med = [f for f in F.items if f["sev"] == "MED"]
+    strong = [f for f in F.items if f["sev"] == "HIGH"] if not authored else []
+    med = [f for f in F.items if f["sev"] == "MED"] if not authored else []
     alarm = False
     if (strong or med) and own_repo(tool, inp, cmd, data.get("cwd")):
         notes.append(f"injection-guard: {len(strong) + len(med)} pattern match(es) in output from the guard's own repository or registry "

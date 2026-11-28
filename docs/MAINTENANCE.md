@@ -54,7 +54,7 @@ backup (`~/.local/share/injection-guard-redteam/`), never in git.
 | `~/.cache/injection-guard/sessions/` | per-session taint, findings already reported, downloaded folders, external sources | yes (state resets) |
 | `~/.cache/injection-guard/fetch/` | pages fetched by `safe-fetch` | yes |
 | `~/.cache/injection-guard/hook-errors.log` | hook crashes (the hook fails open) | read it first |
-| `~/.config/injection-guard/config.json` | `mode`, `block_on`, `trusted_paths`, `taint_minutes` | no (user settings) |
+| `~/.config/injection-guard/config.json` | `mode`, `block_on`, `trusted_paths`, `authored_paths`, `taint_minutes` | no (user settings) |
 
 Check `hook-errors.log` after every release: a crash means a gate silently did nothing.
 

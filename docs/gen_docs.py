@@ -336,6 +336,11 @@ M = [
   "after a finding, urllib/requests/http.client/sockets/fetch send data while curl -d would have asked (cross-model review)",
   "inline code that talks to the network is a risky action after a finding, like curl; ordinary python passes", "ask",
   ["test_hooks4.InterpreterNetwork.*"]),
+ ("H21", "hook", "Authored paths", "files the agent wrote itself (config authored_paths: a master profile, every tailored CV)",
+  "a self-written file that quotes attack-like text (a security project description) raises false alarms on every read",
+  "the read gate and the output scan skip these files; a pattern's * matches one folder name only; a shell command stays "
+  "scanned if it uses the network, an unresolved $ or backtick, a program other than a file viewer, or any path outside them", "-",
+  ["test_cli_hooks.Hooks.test_authored_paths_*"]),
 ]
 
 # red-team log: (round, attack, result before the fix, fix)
