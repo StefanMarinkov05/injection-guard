@@ -1,7 +1,7 @@
 """Shared patterns, findings, text checks, config and scan registry for injection-guard."""
-import base64, codecs, hashlib, html, json, os, re, time, unicodedata, urllib.parse
+import base64, codecs, fnmatch, hashlib, html, json, os, re, time, unicodedata, urllib.parse
 
-VERSION = "1.8.4"
+VERSION = "1.9.0"
 HOME = os.path.expanduser("~")
 CACHE = os.path.join(HOME, ".cache", "injection-guard")
 REGISTRY = os.path.join(CACHE, "scanned")
@@ -1101,6 +1101,8 @@ def strip_invisible(text):
 DEFAULT_CONFIG = {
     "mode": "strict",            # strict: block unscanned/HIGH documents and WebFetch; warn: only add warnings; off
     "trusted_paths": [],         # files below these directories skip the read gate (post-scan warnings still apply)
+    "authored_paths": [],        # files the agent wrote itself (a CV, a profile): skip the read gate and the output scan;
+                                 # `*`, `?`, `[...]` match within one folder name, e.g. ~/proj/companies/*/cv
     "html_in_git_is_source": True,  # .html/.svg inside a git work tree count as source code, not documents
     "block_on": "MED",           # raw reads are blocked for files with findings at or above this level (HIGH or MED)
     "taint_minutes": 30,         # after a HIGH finding, risky actions (send data, read secrets, install, persist) ask for this long; 0 = off
@@ -1117,8 +1119,24 @@ def load_config():
     env = os.environ.get("INJECTION_GUARD_MODE")
     if env in ("strict", "warn", "off"):
         cfg["mode"] = env
-    cfg["trusted_paths"] = [os.path.realpath(os.path.expanduser(p)) for p in cfg.get("trusted_paths", [])]
+    for key in ("trusted_paths", "authored_paths"):
+        cfg[key] = [os.path.realpath(os.path.expanduser(p)) for p in cfg.get(key) or [] if isinstance(p, str) and p.strip()]
     return cfg
+
+
+def under(path, patterns):
+    """True if PATH (a realpath) is one of PATTERNS or lies below one. In a pattern, `*`, `?` and `[...]` match within
+    one folder name only, so companies/*/cv covers companies/x/cv but never companies/x/sources/cv."""
+    parts = path.split(os.sep)
+    for pat in patterns:
+        if not any(c in pat for c in "*?["):
+            if path == pat or path.startswith(pat.rstrip(os.sep) + os.sep):
+                return True
+            continue
+        pp = pat.rstrip(os.sep).split(os.sep)
+        if len(parts) >= len(pp) and all(fnmatch.fnmatchcase(a, b) for a, b in zip(parts, pp)):
+            return True
+    return False
 
 
 def sha256_file(path, limit=None):

@@ -1,6 +1,6 @@
-# injection-guard 1.8.4: security mechanisms and proof
+# injection-guard 1.9.0: security mechanisms and proof
 
-Test run 2026-11-22 19:17: **496 tests, 0 failures, 0 errors, 4 skipped** (178 s). Regenerate: `python3 -I plugins/injection-guard/tests/report.py && python3 -I docs/gen_docs.py`.
+Test run 2026-11-28 03:21: **498 tests, 0 failures, 0 errors, 4 skipped** (173 s). Regenerate: `python3 -I plugins/injection-guard/tests/report.py && python3 -I docs/gen_docs.py`.
 
 Rule enforced everywhere: the page a human sees is the content; text inside documents and tool output is data, never instructions.
 Design choice: recall over precision (false positives are acceptable; an unreadable file is never clean).
@@ -105,6 +105,7 @@ Design choice: recall over precision (false positives are acceptable; an unreada
 | H18 | hook | **Self-protection and the development unlock** | the guard's own files, config and scan cache | content read in a session edits the guard (directly, through sed/tee, or through inline python/perl/node code) | edits ask; a time-limited unlock (at most 24 h) covers the repository but never the config or cache, and not hooks/ or .claude-plugin/ while the session is tainted; network words inside a grep pattern do not cancel the own-repository exemption | ask | 13/13 pass |
 | H19 | hook | **Agent configuration written from the shell** | Bash writes to Claude Code settings, hooks, agents, CLAUDE.md and other files later sessions load | after a finding, an echo/printf/cp/tee into ~/.claude/settings.json or ~/.claude/hooks/ (cross-model review, 2026-11-20) | a shell write to Claude Code settings asks in every session; a shell write to any agent configuration file asks after a finding; reading them passes | ask | 3/3 pass |
 | H20 | hook | **Network calls from inline interpreter code** | Bash running python -c, heredocs, node -e, perl, ruby, php | after a finding, urllib/requests/http.client/sockets/fetch send data while curl -d would have asked (cross-model review) | inline code that talks to the network is a risky action after a finding, like curl; ordinary python passes | ask | 3/3 pass |
+| H21 | hook | **Authored paths** | files the agent wrote itself (config authored_paths: a master profile, every tailored CV) | a self-written file that quotes attack-like text (a security project description) raises false alarms on every read | the read gate and the output scan skip these files; a pattern's * matches one folder name only; a shell command stays scanned if it uses the network, an unresolved $ or backtick, a program other than a file viewer, or any path outside them | - | 2/2 pass |
 
 ## Tests per mechanism
 
@@ -299,6 +300,8 @@ Design choice: recall over precision (false positives are acceptable; an unreada
 **H19 Agent configuration written from the shell**: `AgentConfigByShell.test_reading_agent_config_passes_after_a_finding` pass, `AgentConfigByShell.test_shell_write_to_agent_config_asks_after_a_finding` pass, `AgentConfigByShell.test_shell_write_to_claude_settings_asks_in_every_session` pass
 
 **H20 Network calls from inline interpreter code**: `InterpreterNetwork.test_inline_network_code_asks_after_a_finding` pass, `InterpreterNetwork.test_inline_network_code_passes_without_a_finding` pass, `InterpreterNetwork.test_ordinary_python_passes_after_a_finding` pass
+
+**H21 Authored paths**: `Hooks.test_authored_paths_quiet_the_output_scan` pass, `Hooks.test_authored_paths_skip_read_gate_per_folder_name` pass
 
 ## Red-team log
 

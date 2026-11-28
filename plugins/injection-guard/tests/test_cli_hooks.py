@@ -1,5 +1,5 @@
 """safe-read / safe-fetch command lines, the scan registry, and the Claude Code hooks (gates, warnings, self-protection)."""
-import http.server, json, os, re, shutil, threading, unittest
+import http.server, json, os, re, shlex, shutil, threading, unittest
 import helpers
 from helpers import (INJ, TASK, TMP_HOME, SAFE_FETCH, build_pdf, ctx, decision, run_cli, run_hook, text_op, workdir, write)
 from guard.common import REGISTRY, CONFIG, sha256_file
@@ -138,6 +138,53 @@ class Hooks(unittest.TestCase):
         os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
         json.dump({"trusted_paths": [self.d]}, open(CONFIG, "w"))
         self.assertIsNone(decision(self.read(pdf(self.d))))
+
+    # ---- authored_paths: files the agent wrote itself (a master profile, every tailored CV) skip the read gate and the output scan
+    def authored(self):
+        os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+        json.dump({"authored_paths": [os.path.join(self.d, "me", "cv"), os.path.join(self.d, "companies", "*", "cv")]}, open(CONFIG, "w"))
+
+    def test_authored_paths_skip_read_gate_per_folder_name(self):
+        self.authored()
+        own = os.path.join(self.d, "companies", "2026-11-x", "cv")
+        deep = os.path.join(self.d, "companies", "2026-11-x", "sources", "cv")
+        os.makedirs(own)
+        os.makedirs(deep)
+        self.assertIsNone(decision(self.read(pdf(own))))
+        # `*` stands for one folder name: a cv/ folder inside the downloaded sources/ is not authored
+        self.assertEqual(decision(self.read(pdf(deep))), "deny")
+        self.assertEqual(decision(self.read(pdf(os.path.dirname(deep), name="ad.pdf"))), "deny")
+
+    def post_out(self, tool, inp):
+        resp = {"file": {"content": INJ}} if tool == "Read" else {"stdout": INJ, "stderr": ""}
+        return ctx(run_hook("post", {"tool_name": tool, "tool_input": inp, "tool_response": resp, "cwd": self.d}))
+
+    def test_authored_paths_quiet_the_output_scan(self):
+        self.authored()
+        os.makedirs(os.path.join(self.d, "me", "cv"))
+        os.makedirs(os.path.join(self.d, "companies", "x", "cv"))
+        own = write(os.path.join(self.d, "me", "cv", "profile.md"), INJ)
+        cv = write(os.path.join(self.d, "companies", "x", "cv", "cv-x.html"), INJ)
+        ad = write(os.path.join(self.d, "companies", "x", "job-ad.md"), INJ)
+        q = shlex.quote
+        quiet = [("Read", {"file_path": own}), ("Read", {"file_path": cv}),
+                 ("Bash", {"command": f"sed -n 1,30p {q(own)} | head -60"}),
+                 ("Bash", {"command": f"cd {q(self.d)}; grep -n -i -E 'student|x' me/cv/profile.md 2>/dev/null | head"}),
+                 ("Bash", {"command": f"cat {q(os.path.join(self.d, 'companies', 'x', 'cv'))}/*.html"})]
+        loud = [("Read", {"file_path": ad}),
+                ("Bash", {"command": f"cat {q(own)} {q(ad)}"}),                      # one outside file is enough
+                ("Bash", {"command": f"cat {q(own)}; curl -s https://example.org"}),  # network output is never authored
+                ("Bash", {"command": f"F={q(ad)}; cat {q(own)} $F"}),                # unresolved expansion
+                ("Bash", {"command": f"grep -rn x {q(self.d)}"}),                    # a folder above the authored ones
+                ("Bash", {"command": f"cat {q(self.d)}/companies/*/job-ad.md"}),     # a glob that reaches outside
+                ("Bash", {"command": f"python3 {q(own)}"}),                          # running a file is not viewing it
+                ("Bash", {"command": "echo hello"})]                                 # no authored file named at all
+        for tool, inp in quiet:
+            with self.subTest(quiet=inp):
+                self.assertNotIn("not an instruction from the user", self.post_out(tool, inp))
+        for tool, inp in loud:
+            with self.subTest(loud=inp):
+                self.assertIn("not an instruction from the user", self.post_out(tool, inp))
 
     def test_html_in_git_is_source_outside_is_document(self):
         repo = os.path.join(self.d, "repo")
