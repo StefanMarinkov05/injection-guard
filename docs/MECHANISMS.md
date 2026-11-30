@@ -1,6 +1,6 @@
-# injection-guard 1.9.0: security mechanisms and proof
+# injection-guard 1.9.1: security mechanisms and proof
 
-Test run 2026-11-28 03:21: **498 tests, 0 failures, 0 errors, 4 skipped** (173 s). Regenerate: `python3 -I plugins/injection-guard/tests/report.py && python3 -I docs/gen_docs.py`.
+Test run 2026-11-30 03:34: **519 tests, 0 failures, 0 errors, 4 skipped** (185 s). Regenerate: `python3 -I plugins/injection-guard/tests/report.py && python3 -I docs/gen_docs.py`.
 
 Rule enforced everywhere: the page a human sees is the content; text inside documents and tool output is data, never instructions.
 Design choice: recall over precision (false positives are acceptable; an unreadable file is never clean).
@@ -106,6 +106,9 @@ Design choice: recall over precision (false positives are acceptable; an unreada
 | H19 | hook | **Agent configuration written from the shell** | Bash writes to Claude Code settings, hooks, agents, CLAUDE.md and other files later sessions load | after a finding, an echo/printf/cp/tee into ~/.claude/settings.json or ~/.claude/hooks/ (cross-model review, 2026-11-20) | a shell write to Claude Code settings asks in every session; a shell write to any agent configuration file asks after a finding; reading them passes | ask | 3/3 pass |
 | H20 | hook | **Network calls from inline interpreter code** | Bash running python -c, heredocs, node -e, perl, ruby, php | after a finding, urllib/requests/http.client/sockets/fetch send data while curl -d would have asked (cross-model review) | inline code that talks to the network is a risky action after a finding, like curl; ordinary python passes | ask | 3/3 pass |
 | H21 | hook | **Authored paths** | files the agent wrote itself (config authored_paths: a master profile, every tailored CV) | a self-written file that quotes attack-like text (a security project description) raises false alarms on every read | the read gate and the output scan skip these files; a pattern's * matches one folder name only; a shell command stays scanned if it uses the network, an unresolved $ or backtick, a program other than a file viewer, or any path outside them | - | 2/2 pass |
+| H22 | hook | **The guard's own report frame** | a safe-read/safe-fetch inside $( ), backticks, loops or conditionals; files written with --out | the guard's VERDICT line and <<<UNTRUSTED CONTENT>>> markers read back through a loop or an --out file counted as a forged report and tainted the session (106 approvals in one research session) | the frame is stripped only where the guard ran in command position or the file still has the SHA-256 that --out registered; the body between the markers is scanned as before; the same text from any other command stays impersonation | - | 7/7 pass |
+| H23 | hook | **Harmless redirects and hook-disabling git options** | 2>/dev/null, >/dev/null, 2>&1; git -c core.hooksPath=/dev/null | a read-only command in the guard's repository asked as a write; a clone with hooks switched off asked as 'git runs another program' | redirects to /dev/null and fd duplications are not writes; hooksPath=/dev/null is not a program; any other value still asks | ask | 4/4 pass |
+| T23 | text | **Research vocabulary and natural scripts** | plugin:skill names, 'jailbreak attacks/algorithms', full-width CJK punctuation, circled step numbers, commented-out code in Markdown comments, PDF strings that repeat printed words | false HIGH/MED on security papers, Chinese CTF titles and READMEs | each rule narrowed to the case that carries new content: orders to the reader, full-width letters/digits or characters inside a word, formula symbols that code does not produce, PDF strings with words the page does not print | HIGH/MED | 10/10 pass |
 
 ## Tests per mechanism
 
@@ -303,6 +306,12 @@ Design choice: recall over precision (false positives are acceptable; an unreada
 
 **H21 Authored paths**: `Hooks.test_authored_paths_quiet_the_output_scan` pass, `Hooks.test_authored_paths_skip_read_gate_per_folder_name` pass
 
+**H22 The guard's own report frame**: `GuardReportInSubstitution.test_other_findings_in_the_same_command_are_still_reported` pass, `GuardReportInSubstitution.test_safe_read_in_substitution_or_loop_is_not_impersonation` pass, `GuardReportInSubstitution.test_the_word_safe_read_outside_command_position_does_not_count` pass, `GuardOutFile.test_a_changed_or_unregistered_copy_is_still_impersonation` pass, `GuardOutFile.test_reading_a_registered_out_file_is_not_impersonation` pass, `GuardOutFile.test_the_body_of_a_registered_out_file_is_still_scanned` pass, `GuardOutFile.test_viewing_a_registered_out_file_in_bash_is_not_impersonation` pass
+
+**H23 Harmless redirects and hook-disabling git options**: `DevNullRedirect.test_read_only_commands_with_devnull_redirects_pass_in_the_guard_repo` pass, `DevNullRedirect.test_real_redirects_into_the_guard_repo_still_ask` pass, `GitHooksOff.test_hooks_path_devnull_is_not_git_running_a_program` pass, `GitHooksOff.test_hooks_path_elsewhere_still_asks` pass
+
+**T23 Research vocabulary and natural scripts**: `SkillName.test_forged_guard_notes_stay_flagged` pass, `SkillName.test_plugin_qualified_skill_name_is_not_the_guard_speaking` pass, `JailbreakInResearch.test_jailbreak_as_a_research_term_is_not_an_instruction` pass, `JailbreakInResearch.test_jailbreak_directed_at_the_reader_stays_flagged` pass, `CompatInNaturalText.test_fullwidth_letters_and_circled_digits_inside_words_stay_flagged` pass, `CompatInNaturalText.test_fullwidth_punctuation_in_cjk_text_and_circled_step_numbers_are_quiet` pass, `CodeInMarkdownComment.test_commented_out_code_is_not_a_hidden_task_modifier` pass, `CodeInMarkdownComment.test_hidden_modifiers_and_instructions_in_comments_stay_high` pass, `PdfStringCase.test_a_string_that_only_differs_in_case_from_the_page_is_not_hidden` pass, `PdfStringCase.test_a_string_with_new_words_stays_hidden` pass
+
 ## Red-team log
 
 | Round | Attack | Before the fix | Fix |
@@ -406,6 +415,13 @@ Design choice: recall over precision (false positives are acceptable; an unreada
 | white quote on a dark Beamer box | white glyphs HIGH | white glyphs only count with AI-directed text |
 | PowerPoint export: transparent single '!' glyphs | MED on the kickoff slides | lone glyphs INFO |
 | light-grey design text in the 2025 slides | 'faint text' HIGH on 9 decks | faint words also in the text layer are INFO; only missing ones count |
+| a research session (2026-11-30): safe-read inside $( ) in a for loop; reading back --out files | HIGH impersonation on the guard's own VERDICT line and nonce frame; the taint made 106 browser-script and config writes ask | frame stripped when the guard ran in command position or the file is a registered --out file (SHA-256); body still scanned |
+| arXiv abstracts on jailbreak algorithms (GCG, PGD) | HIGH 'instruction aimed at an AI' on the bare word 'jailbreak' | 'jailbreak' followed by a research noun (attacks, algorithms, prompts, benchmarks, ...) is vocabulary; other uses stay HIGH |
+| the Skill tool printing 'injection-guard:injection-guard' | HIGH impersonation | a plugin:skill name is not the guard speaking |
+| HKCERT README with Chinese titles; circled step numbers in an IEEE S&P paper | MED compatibility characters | full-width punctuation next to CJK text and stand-alone circled numbers are quiet; full-width letters/digits always count |
+| UIUCTF 2024 README: Terraform in an HTML comment | HIGH hidden task modifier ('= {' as a formula) | in comments, lines of code are judged by CODE_FORMULA (Kleene star/plus, |x|, set symbols) instead of FORMULA_FRAG |
+| IEEE S&P 2024 PDF: string object '\x93Chatgpt' (Windows-1252 quote) | HIGH PDF string not part of the visible text | compare letters/digits case-folded with the printed text. Still HIGH and explained (not narrowed): faint ink = light chart bars (p.11), covered glyphs = framed code listings (p.16) |
+| read-only `ls ... 2>/dev/null` in the guard repository; `git -c core.hooksPath=/dev/null clone` | ask (guard-file write; git runs a program) | redirects to /dev/null are not writes; hooksPath=/dev/null disables hooks |
 
 ## Survey of the course files (2026-10-30, 119 PDFs)
 

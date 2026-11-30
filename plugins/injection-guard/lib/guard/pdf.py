@@ -498,10 +498,12 @@ def scan_pdf(path, F, max_pages=None, image_dir=None, ocr_pages=30, reference=No
     if not sizes:
         F.add("MED", "page structure could not be read (damaged PDF?) - readers may repair it differently", "document", "")
     flat = "".join(visible.split())
+    flat_an = re.sub(r"\W+", "", flat).casefold()
     for st in dict.fromkeys(kw_strings):
         if _url_shown(st, flat):
             continue  # a link whose address is printed on the page (pages often print it without https://)
-        if "".join(st.split()) not in flat:
+        # letters and digits only, case-folded: "\x93Chatgpt" (a Windows-1252 quote) vs the printed "ChatGPT" adds no words
+        if "".join(st.split()) not in flat and re.sub(r"\W+", "", st).casefold() not in flat_an:
             F.add("HIGH", "PDF string object with AI-directed words or directives (not part of the visible text)", "structure", short(st, 400))
             check_text(st, "PDF string object (not visible)", F, hidden=True)
     from .readers import mutool_text, pypdf_text

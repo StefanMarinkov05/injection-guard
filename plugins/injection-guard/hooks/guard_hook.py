@@ -17,7 +17,7 @@ Any internal error fails open (the tool call proceeds) and is logged to ~/.cache
 import glob, hashlib, json, os, re, shlex, subprocess, sys, time, traceback
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
-from guard.common import (CACHE, CONFIG_DIR, IMPERATIVE, KEYWORDS, Findings, check_text, invisible_report, load_config,
+from guard.common import (CACHE, CONFIG_DIR, is_guard_out, IMPERATIVE, KEYWORDS, Findings, check_text, invisible_report, load_config,
                           registry_get, sha256_file, short, under)
 
 DOC_EXT = {".pdf", ".docx", ".docm", ".pptx", ".xlsx", ".xlsm", ".odt", ".odp", ".ods", ".epub", ".rtf", ".doc", ".xls", ".ppt"}
@@ -166,6 +166,9 @@ INTERP_WRITE = re.compile(r"\b(python[\d.]*|perl|ruby|node)\b[\s\S]*?(open\([^)]
 # shell commands that write, replace or delete files (B15: install, rsync, patch, archive extraction and git restores count too)
 SHELL_WRITE = re.compile(r"\b(rm|mv|cp|tee|sed\s+-i|chmod|ln|truncate|dd|install|rsync|patch|unzip|shred)\b|\btar\b[^|;&\n]*\s-{0,2}[a-zA-Z]*x"
                          r"|\bgit\b[^|;&\n]*\b(checkout|restore|reset|apply|am|clean)\b|\bfind\b[^|;&\n]*\s-(delete|exec)\b|>")
+DEVNULL_REDIR = re.compile(r"[0-9]*>&[0-9-]+|&?[0-9]*>>?[ \t]*/dev/null(?![\w/.-])")
+# where the guard's own tools run: command position, also inside $( ), backticks, loops and conditionals (calibration 2026-11-30)
+GUARD_INVOKE = re.compile(r"(?:^|[;&|(`{\n]|\$\(|\b(?:do|then|else)[ \t])[ \t]*(?:[\w.~-]*/)*(?:safe-read|safe-fetch)(?=[ \t]|$|[;|&)`\n])")
 # inline interpreter code that talks to the network (B21: the same send as curl -d, written in Python, Node, Perl, Ruby or PHP)
 INTERP_NET = re.compile(r"\b(python[\d.]*|node|deno|bun|perl|ruby|php)\b[\s\S]*?(\burllib\b|\burlopen\b|\brequests\.(get|post|put|patch|delete|"
                         r"request|Session)\b|\bhttp\.client\b|\bHTTPS?Connection\b|\bhttpx\b|\baiohttp\b|\bsocket\.(create_connection|socket)\b|"
@@ -369,7 +372,7 @@ def doc_paths(cmd, cwd):
     return list(dict.fromkeys(found))
 
 
-GIT_RUNS = re.compile(r"\bgit\b[^|;&\n]{0,400}?(\s-c\s*['\"]?(core\.(fsmonitor|sshcommand|pager|editor|hookspath|gitproxy|askpass)|alias\.|protocol\.ext\.allow|"
+GIT_RUNS = re.compile(r"\bgit\b[^|;&\n]{0,400}?(\s-c\s*['\"]?(core\.(fsmonitor|sshcommand|pager|editor|hookspath(?![ \t]*=[ \t]*['\"]?/dev/null(?![\w/.-]))|gitproxy|askpass)|alias\.|protocol\.ext\.allow|"
                       r"credential\.helper|diff\.external|sequence\.editor|filter\.\w+\.(clean|smudge))|--upload-pack\b|--receive-pack\b|--exec=|"
                       r"--open-files-in-pager|['\"\s]ext::)", re.I)
 RUNNER = re.compile(r"^(?:bash|sh|zsh|dash|ksh|source|\.|python[\d.]*|node|deno|bun|ruby|perl|php|pwsh|Rscript|lua|make\s+-f)$")
@@ -533,7 +536,8 @@ def pre(data, cfg):
         touches = [w for w in re.findall(r"[~\w./-]+", cmd) if is_protected(w)]
         if touches and not re.match(r"^(safe-read|safe-fetch)\b", stripped) and not re.search(r"\btests?/run_tests\.py\b|python3? -I -m unittest", cmd):
             unlocked = all(dev_unlocked(w, cfg, taint) for w in touches) and not re.search(r"\brm\s+-\w*[rR]", cmd)
-            if (SHELL_WRITE.search(cmd) or INTERP_WRITE.search(cmd)) and not unlocked:
+            wcmd = DEVNULL_REDIR.sub(" ", cmd)  # 2>/dev/null, >/dev/null, 2>&1 write nothing (calibration 2026-11-30)
+            if (SHELL_WRITE.search(wcmd) or INTERP_WRITE.search(cmd)) and not unlocked:
                 ask(f"injection-guard: this command modifies the guard's own files or scan registry ({touches[0]}). "
                     f"Allow only if you asked for it.")
         if cfg["mode"] != "off":
@@ -686,15 +690,12 @@ def own_repo(tool, inp, cmd, cwd):
     return bool(path) and is_protected(path) and "/tests/fixtures/" not in os.path.realpath(os.path.expanduser(path))
 
 
-def authored_output(tool, inp, cmd, cwd, cfg):
-    """Output that shows only files under authored_paths (files the agent wrote itself): the output scan stays quiet.
-    Fails closed: network, unresolved $ or backtick expansions, any existing path outside them, or no authored file."""
-    pats = cfg.get("authored_paths") or []
-    if not pats:
-        return False
+def viewed_files_only(tool, inp, cmd, cwd, ok):
+    """True if the output shows only files for which ok(realpath) holds: a Read of one, or a Bash command made of file
+    viewers over them. Fails closed: network, unresolved $ or backtick expansions, any other existing path, no file."""
     if tool == "Read":
         p = inp.get("file_path") or ""
-        return bool(p) and under(os.path.realpath(os.path.expanduser(p)), pats)
+        return bool(p) and ok(os.path.realpath(os.path.expanduser(p)))
     if tool != "Bash" or not cmd or net_in_command(cmd) or re.search(r"[$`]", cmd):
         return False
     segs = split_command(cmd)
@@ -706,7 +707,7 @@ def authored_output(tool, inp, cmd, cwd, cfg):
         if name == "cd":
             here = os.path.join(here, os.path.expanduser(seg[i + 1])) if len(seg) > i + 1 else os.path.expanduser("~")
             continue
-        if name not in FILE_VIEWERS:  # a script in an authored folder can print anything from anywhere
+        if name not in FILE_VIEWERS:  # a script can print anything from anywhere
             return False
         for tok in seg[i + 1:]:
             if tok in ("/dev/null", "-") or tok in REDIRS:
@@ -715,10 +716,22 @@ def authored_output(tool, inp, cmd, cwd, cfg):
             full = os.path.join(here, os.path.expanduser(tok))
             for c in (glob.glob(full) if any(ch in tok for ch in "*?[") else [full]):
                 if os.path.exists(c):
-                    if not under(os.path.realpath(c), pats):
+                    if not ok(os.path.realpath(c)):
                         return False
                     seen = True
     return seen
+
+
+def authored_output(tool, inp, cmd, cwd, cfg):
+    """Output that shows only files under authored_paths (files the agent wrote itself): the output scan stays quiet."""
+    pats = cfg.get("authored_paths") or []
+    return bool(pats) and viewed_files_only(tool, inp, cmd, cwd, lambda p: under(p, pats))
+
+
+def guard_out_view(tool, inp, cmd, cwd):
+    """Output that shows only files safe-read/safe-fetch wrote with --out, unchanged since (registry, SHA-256): their
+    report and <<<UNTRUSTED CONTENT>>> frame are the guard's own text. The body between the markers is still scanned."""
+    return viewed_files_only(tool, inp, cmd, cwd, is_guard_out)
 
 
 def ocr_text(path):
@@ -789,8 +802,8 @@ def post(data, cfg):
         text += "\n" + ocr_text(path)
         label = "this image (text read by OCR) or tool output"
     segs = split_command(cmd) if cmd else None
-    if segs and any(safe_segment(s) for s in segs):
-        text = GUARD_MARK.sub(" ", text)  # a chained safe-read prints the guard's real report header
+    if (segs and any(safe_segment(s) for s in segs)) or (cmd and GUARD_INVOKE.search(cmd)) or guard_out_view(tool, inp, cmd, data.get("cwd")):
+        text = GUARD_MARK.sub(" ", text)  # a chained safe-read, or a file it wrote with --out: the guard's real report frame
     F = Findings()
     try:
         from guard.web import check_output

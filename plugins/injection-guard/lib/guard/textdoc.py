@@ -48,9 +48,10 @@ def scan_text(text, F, where="text", markdown=True):
                 F.add("MED", "deceptive link (what it shows is not where it goes)", where, short(why, 220))
                 break
     for kind, t in removed:
-        if hidden_instruction(t) or DIRECTIVE.search(t) or hidden_task_signal(t) or IMPERSONATION.search(t):
+        code = "comment" in kind  # comments often hold commented-out code: judge its lines as code (hidden_task_signal)
+        if hidden_instruction(t) or DIRECTIVE.search(t) or hidden_task_signal(t, code) or IMPERSONATION.search(t):
             F.add("HIGH", kind, where, short(t, 400))
-            check_text(t, where + " hidden", F, hidden=True)
+            check_text(t, where + " hidden", F, hidden=True, code_aware=code)
         elif t.strip():
             F.add("INFO", kind + " removed", where, short(t, 120))
     check_text(text, where, F)

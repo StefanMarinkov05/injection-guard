@@ -251,6 +251,8 @@ def emit(path, F, text, kind, pages, sha, a, source=None):
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
         with open(a.out, "w") as f:
             f.write(rep + "\n" + GUIDE + "\n\n" + wrap(text, nonce) + "\n")
+        from .common import register_out
+        register_out(a.out, source or path, F.verdict())  # reading it back: the frame is ours, the body is still scanned
         print(rep)
         print(f"\nvisible text ({len(text)} chars) written to {a.out}. Read it in parts, or give that file to the "
               f"quarantine-reader agent. {GUIDE}")

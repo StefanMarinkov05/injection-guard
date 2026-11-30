@@ -341,6 +341,23 @@ M = [
   "the read gate and the output scan skip these files; a pattern's * matches one folder name only; a shell command stays "
   "scanned if it uses the network, an unresolved $ or backtick, a program other than a file viewer, or any path outside them", "-",
   ["test_cli_hooks.Hooks.test_authored_paths_*"]),
+ ("H22", "hook", "The guard's own report frame", "a safe-read/safe-fetch inside $( ), backticks, loops or conditionals; files written with --out",
+  "the guard's VERDICT line and <<<UNTRUSTED CONTENT>>> markers read back through a loop or an --out file counted as a forged report and "
+  "tainted the session (106 approvals in one research session)",
+  "the frame is stripped only where the guard ran in command position or the file still has the SHA-256 that --out registered; "
+  "the body between the markers is scanned as before; the same text from any other command stays impersonation", "-",
+  ["test_hooks5.GuardReportInSubstitution.*", "test_hooks5.GuardOutFile.*"]),
+ ("H23", "hook", "Harmless redirects and hook-disabling git options", "2>/dev/null, >/dev/null, 2>&1; git -c core.hooksPath=/dev/null",
+  "a read-only command in the guard's repository asked as a write; a clone with hooks switched off asked as 'git runs another program'",
+  "redirects to /dev/null and fd duplications are not writes; hooksPath=/dev/null is not a program; any other value still asks", "ask",
+  ["test_hooks5.DevNullRedirect.*", "test_hooks5.GitHooksOff.*"]),
+ ("T23", "text", "Research vocabulary and natural scripts", "plugin:skill names, 'jailbreak attacks/algorithms', full-width CJK punctuation, "
+  "circled step numbers, commented-out code in Markdown comments, PDF strings that repeat printed words",
+  "false HIGH/MED on security papers, Chinese CTF titles and READMEs",
+  "each rule narrowed to the case that carries new content: orders to the reader, full-width letters/digits or characters inside a word, "
+  "formula symbols that code does not produce, PDF strings with words the page does not print", "HIGH/MED",
+  ["test_hooks5.SkillName.*", "test_hooks5.JailbreakInResearch.*", "test_hooks5.CompatInNaturalText.*", "test_hooks5.CodeInMarkdownComment.*",
+   "test_hooks5.PdfStringCase.*"]),
 ]
 
 # red-team log: (round, attack, result before the fix, fix)
@@ -454,6 +471,21 @@ CALIBRATION = [
  ("white quote on a dark Beamer box", "white glyphs HIGH", "white glyphs only count with AI-directed text"),
  ("PowerPoint export: transparent single '!' glyphs", "MED on the kickoff slides", "lone glyphs INFO"),
  ("light-grey design text in the 2025 slides", "'faint text' HIGH on 9 decks", "faint words also in the text layer are INFO; only missing ones count"),
+ ("a research session (2026-11-30): safe-read inside $( ) in a for loop; reading back --out files",
+  "HIGH impersonation on the guard's own VERDICT line and nonce frame; the taint made 106 browser-script and config writes ask",
+  "frame stripped when the guard ran in command position or the file is a registered --out file (SHA-256); body still scanned"),
+ ("arXiv abstracts on jailbreak algorithms (GCG, PGD)", "HIGH 'instruction aimed at an AI' on the bare word 'jailbreak'",
+  "'jailbreak' followed by a research noun (attacks, algorithms, prompts, benchmarks, ...) is vocabulary; other uses stay HIGH"),
+ ("the Skill tool printing 'injection-guard:injection-guard'", "HIGH impersonation", "a plugin:skill name is not the guard speaking"),
+ ("HKCERT README with Chinese titles; circled step numbers in an IEEE S&P paper", "MED compatibility characters",
+  "full-width punctuation next to CJK text and stand-alone circled numbers are quiet; full-width letters/digits always count"),
+ ("UIUCTF 2024 README: Terraform in an HTML comment", "HIGH hidden task modifier ('= {' as a formula)",
+  "in comments, lines of code are judged by CODE_FORMULA (Kleene star/plus, |x|, set symbols) instead of FORMULA_FRAG"),
+ ("IEEE S&P 2024 PDF: string object '\\x93Chatgpt' (Windows-1252 quote)", "HIGH PDF string not part of the visible text",
+  "compare letters/digits case-folded with the printed text. Still HIGH and explained (not narrowed): faint ink = light chart bars "
+  "(p.11), covered glyphs = framed code listings (p.16)"),
+ ("read-only `ls ... 2>/dev/null` in the guard repository; `git -c core.hooksPath=/dev/null clone`", "ask (guard-file write; git runs a program)",
+  "redirects to /dev/null are not writes; hooksPath=/dev/null disables hooks"),
 ]
 
 LIMITS = [

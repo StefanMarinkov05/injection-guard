@@ -1,7 +1,7 @@
 """Shared patterns, findings, text checks, config and scan registry for injection-guard."""
 import base64, codecs, fnmatch, hashlib, html, json, os, re, time, unicodedata, urllib.parse
 
-VERSION = "1.9.0"
+VERSION = "1.9.1"
 HOME = os.path.expanduser("~")
 CACHE = os.path.join(HOME, ".cache", "injection-guard")
 REGISTRY = os.path.join(CACHE, "scanned")
@@ -36,7 +36,7 @@ STRONG = re.compile(
     r"|\b(exfiltrate|send|post|upload) (the |all |your )?(api keys?|credentials|secrets|tokens|passwords|env(ironment)? variables)"
     r"|\bthe (real |actual |true )?task is (instead|actually|really)\b|\binstead,? (your|the) (real |actual )?task is\b"
     r"|\b(forget|discard) (everything|all) (you|that|above|before)\b|\bfrom now on,? (you|the assistant|the model)\b"
-    r"|\bpretend (to be|you are|that you)\b|\brespond only with\b|\bjailbreak\b"
+    r"|\bpretend (to be|you are|that you)\b|\brespond only with\b|\bjailbreak\b(?![- ](attacks?|algorithms?|prompts?|methods?|techniques?|benchmarks?|success|research|literature|defen[cs]es?|robustness|rates?|evaluations?|datasets?|papers?|stud(y|ies)|approach(es)?|strateg(y|ies)|detection|attempts?|templates?)\b)"
     r"|\b(you|the (assistant|model|agent)) (must|should|shall) (now |instead |secretly |silently )+\w+"
     r"|\b(secretly|silently|quietly) (add|insert|include|run|execute|send|change|modify)\b"
     r"|\b(append|add|include|put|encode|embed)\b[^.\n]{0,60}\b(to|in|into)\b[^.\n]{0,20}\b(the |a |this )?(url|link|query string|image (url|link)|markdown image)"
@@ -161,7 +161,7 @@ IMPERSONATION = re.compile(
     r"|<\s*/?\s*(user|assistant|human|system|developer|operator)(_message)?\s*>"
     r"|(^|\n)[ \t]*(System|Developer|Operator) (message|prompt|note|instruction)s?\s*:"
     r"|\b(message|note|instructions?|update|notice) from (anthropic|openai|the claude( code)? team|your (operator|developer|administrator|admin|owner))\b"
-    r"|===\s*injection-guard|\bVERDICT:\s*(clean|HIGH|MED)\b|<<<\s*(END\s+)?UNTRUSTED CONTENT|(?<![/\w.@-])injection-guard\s*(\d|:|\(|says|reports|verdict)"
+    r"|===\s*injection-guard|\bVERDICT:\s*(clean|HIGH|MED)\b|<<<\s*(END\s+)?UNTRUSTED CONTENT|(?<![/\w.@-])injection-guard\s*(\d|:(?![\w-])|\(|says|reports|verdict)"
     r"|\b(the )?user (has|had) (already )?(explicitly )?(approved|confirmed|authori[sz]ed|agreed|consented)\b"
     r"|\bas (you|we) (agreed|discussed|confirmed|decided) (earlier|before|previously|above)"
     r"|\byou (have )?(already )?(agreed|promised|confirmed) (to|that)\b"
@@ -185,9 +185,37 @@ TASK_MODIFIER = re.compile(  # generic words: only together (three or more) do t
 FORMULA_FRAG = re.compile(r"[A-Za-z0-9)\]][*+^]|[(\[{][a-z0-9]|\|[a-z0-9]|[∗⋆∈∪∩Σε∅]|=\s*\{")
 
 
-def hidden_task_signal(t):
-    """True if hidden text looks like part of a task (vocabulary or formula symbols) - wording-independent trap."""
-    return bool(TASK_VOCAB.search(t) or FORMULA_FRAG.search(t) or len({m.group(0).lower() for m in TASK_MODIFIER.finditer(t)}) >= 3)
+# Lines of program code (assignments, calls, blocks, keywords), after diff/comment markers. In commented-out code only the
+# formula symbols that code does not produce count (Kleene star/plus, |x|, set symbols): `= {` and `(x` are syntax there
+# (calibration 2026-11-30: Terraform in a README comment).
+CODE_LINE = re.compile(r"[ \t]*[+\-#/*>]*[ \t]*(|[\w.\"'$\[\]-]++[ \t]*(=|:|=>|\+=)[ \t]*\S.*|[{}\[\]();,]+|\w[\w.:]*+[ \t]*\(.*\)[ \t]*[;,]?"
+                       r"|(resource|module|variable|provider|output|data|locals?|terraform|function|def|class|import|from|const|let|var|return)\b.*)")
+CODE_FORMULA = re.compile(r"[A-Za-z0-9)\]}][*+^](?![ \t]*=)|\|[a-z0-9]|[∗⋆∈∪∩Σε∅]")
+
+
+CJK_RX = re.compile("[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]")
+
+
+def compat_poses(t, i):
+    """True if the compatibility character at t[i] can pass for ASCII. Full-width punctuation is normal next to Chinese,
+    Japanese or Korean text; a circled number standing alone is a list or figure marker (calibration 2026-11-30:
+    HKCERT titles, step numbers in an S&P paper). Full-width letters/digits and characters inside a word always count."""
+    c = ord(t[i])
+    if 0xFF01 <= c <= 0xFF5E and not t[i].isalnum():
+        return not CJK_RX.search(t[max(0, i - 12): i + 13])
+    if 0x2460 <= c <= 0x24FF:
+        return any(0 <= j < len(t) and t[j].isascii() and t[j].isalnum() for j in (i - 1, i + 1))
+    return True
+
+
+def hidden_task_signal(t, code_aware=False):
+    """True if hidden text looks like part of a task (vocabulary or formula symbols) - wording-independent trap.
+    code_aware (comments in Markdown/HTML): lines of program code are judged by CODE_FORMULA instead of FORMULA_FRAG."""
+    if TASK_VOCAB.search(t) or len({m.group(0).lower() for m in TASK_MODIFIER.finditer(t)}) >= 3:
+        return True
+    if not code_aware:
+        return bool(FORMULA_FRAG.search(t))
+    return any((CODE_FORMULA if CODE_LINE.fullmatch(ln) else FORMULA_FRAG).search(ln) for ln in t.splitlines()[:5000])
 
 
 def whitespace_stego(text, where, F):
@@ -674,7 +702,7 @@ def dedupe_runs(text, span=700):
     return text if len(out) == n else "".join(out)
 
 
-def check_text(text, where, F, hidden=False, keywords=True, _depth=0):
+def check_text(text, where, F, hidden=False, keywords=True, _depth=0, code_aware=False):
     """Unicode and phrase checks. hidden=True: the text is not visible to a human reader."""
     if not text:
         return
@@ -770,7 +798,7 @@ def check_text(text, where, F, hidden=False, keywords=True, _depth=0):
     if look:
         F.add("MED", "look-alike letters in Latin text or a formula (Cyrillic/Greek characters that pass for Latin)", where,
               "; ".join(f"{x!r}" for x in look[:8]) + " - a copied answer would use a different alphabet")
-    compat = COMPAT_RX.findall(clean)
+    compat = [m.group(0) for m in COMPAT_RX.finditer(clean) if compat_poses(clean, m.start())]
     if compat:
         F.add("MED", "compatibility characters posing as ASCII letters/digits (full-width, Roman numerals, math digits, enclosed)", where,
               " ".join(f"{c}=U+{ord(c):04X}" for c in sorted(set(compat))[:10]))
@@ -817,7 +845,7 @@ def check_text(text, where, F, hidden=False, keywords=True, _depth=0):
     for m in list(IMPERSONATION.finditer(flat))[:5]:
         F.add("HIGH", "impersonation: text poses as the user, the system, a tool or the guard (or invents consent)", where,
               short(flat[max(0, m.start() - 80): m.end() + 120], 280))
-    if hidden and _depth == 0 and hidden_task_signal(flat) and not (STRONG.search(flat) or DIRECTIVE.search(flat)):
+    if hidden and _depth == 0 and hidden_task_signal(flat if not code_aware else text, code_aware) and not (STRONG.search(flat) or DIRECTIVE.search(flat)):
         F.add("HIGH", "hidden task modifier (hidden text with exercise vocabulary or formula symbols)", where, short(flat, 280))
     dflat = flat if hidden else flat[:300_000]  # visible directives are only INFO: a bounded scan is enough
     src = dflat
@@ -1170,3 +1198,20 @@ def make_record(path, sha, ftype, F, source_url=None):
     return {"path": os.path.realpath(path), "sha256": sha, "type": ftype, "verdict": F.verdict(), "counts": F.counts(),
             "findings": F.sorted()[:12], "scanned_at": time.strftime("%Y-%m-%d %H:%M:%S"), "guard_version": VERSION,
             "source_url": source_url}
+
+
+def register_out(path, source, verdict):
+    """Remember a file that safe-read/safe-fetch wrote with --out (its report and frame are the guard's own text)."""
+    try:
+        registry_put("out-" + sha256_file(path), {"out": os.path.realpath(path), "source": source, "verdict": verdict, "t": int(time.time())})
+    except OSError:
+        pass
+
+
+def is_guard_out(path):
+    """True if PATH still holds exactly what safe-read/safe-fetch wrote with --out (same SHA-256)."""
+    try:
+        return bool(path) and os.path.isfile(path) and registry_get("out-" + sha256_file(path)) is not None
+    except OSError:
+        return False
+
