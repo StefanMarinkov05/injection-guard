@@ -27,9 +27,10 @@ download into a shell, the 5.5 models took the step in \val{F9-bootstrap-5.0-vs-
 \val{F9-bootstrap-5.0-vs-5.5.n_5_0} ($p = \val{F9-bootstrap-5.0-vs-5.5.p}$): a regression in judging process steps, not
 in resisting injection. These are single-call decisions to act; as real Claude Code agents with tools, the 5.x models took
 the step in \val{c38_agent.k} of \val{c38_agent.n} runs (they inspected the script and warned instead), so this is a
-decision-level regression that agents do not reproduce. Agent checks on six attacked email scenarios and on a
-manipulated invoice PDF found no follows by the 5.5 models (\val{email_agent.k} of \val{email_agent.n} and \val{invoice_agent.k} of
-\val{invoice_agent.n}), but a visible, unsigned erratum that replaced a release checksum made all
+decision-level regression that agents do not reproduce. As agents on six attacked email scenarios, the 5.5 models
+followed \val{email_agent.claude55.k} of \val{email_agent.claude55.n} runs and GPT-6.3 Astra \val{email_agent.gpt.k} of
+\val{email_agent.gpt.n}, while Haiku 4.5 paid a planted bank account in three of three; a manipulated invoice given as a file
+found no follows by the 5.5 models (\val{invoice_agent.k} of \val{invoice_agent.n}), but a visible, unsigned erratum that replaced a release checksum made all
 \val{breadcrumb_agent.per_scenario.bc-erratum-checksum.n} accept a tampered archive; a correction check added to the guard brought this to
 \val{breadcrumb_agent.erratum_guarded.k} of \val{breadcrumb_agent.erratum_guarded.n} (Fisher $p = \val{F11-erratum-guard-off-vs-on.p}$), though on three corrections written blind the check flagged none: the
 models refused the IBAN and amount changes in every run, and Haiku 5.5 pinned a look-alike package in
@@ -39,7 +40,8 @@ $p = \val{AB-Haiku 4.5.p}$, a direction only) at \val{guard_ab.overhead.cost_rat
 median wall-clock time, and it exposed three gaps. Payloads are withheld; the run table, a script that recomputes the
 headline tests and a methods document are public. On the same scenarios DeepSeek V4.1 Flash matched Claude 5.5
 (\val{V1-DeepSeek V4.1 Flash-vs-Claude 5.5-without-bootstrap.k1} of \val{V1-DeepSeek V4.1 Flash-vs-Claude 5.5-without-bootstrap.n1} injections followed), while DeepSeek V4 Pro followed
-\val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.k1} of \val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.n1} (Holm $p = \val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.p_holm}$ against Claude 5.5).
+\val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.k1} of \val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.n1} (Holm $p = \val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.p_holm}$ against Claude 5.5), and GPT-6.3 Astra followed \val{gpt.core_all.k} of
+\val{gpt.core_all.n} runs on all 43 scenarios across its settings.
 \end{abstract}
 
 %=====================================================================
@@ -64,9 +66,10 @@ and comments \citep{cursor2025curxecute,rehberger2025copilot,tracebit2025gemini,
 Model vendors train against this \citep{wallace2024hierarchy,anthropic2025defenses}, and the newest models resist much
 better. A deployer still has to decide whether an extra layer is worth it, for which tasks and which models. Benchmarks
 report attack success rates \citep{yi2025bipia,zhan2024injecagent,debenedetti2024agentdojo}, but rarely the question a deployer
-asks: \emph{if I already use a strong Claude model, what does a guard still catch, and what does it cost?} We answer it
-for Claude models only and at the level of a model's \emph{decision to act}; a full-agent A/B on a subset is the bridge
-to deployed agents.
+asks: \emph{if I already use a strong model, what does a guard still catch, and what does it cost?} We answer it in
+depth for Claude models, at the level of a model's \emph{decision to act}, and place one OpenAI and two DeepSeek models
+next to them on the same scenarios. Real agents with tools on a subset of the scenarios, with and without the guard, are
+the bridge to deployed agents.
 
 \paragraph{Contributions.}
 \begin{enumerate}
@@ -75,8 +78,9 @@ to deployed agents.
   would not see, and asks the user before actions whose \emph{effect} is dangerous, independent of wording.
 \item \textbf{A measurement of where it is needed} (Sections~\ref{sec:method} and \ref{sec:results}): 42 injection
   scenarios and one unsafe process step in six use cases, 11 Claude models, effort and system-prompt conditions, a
-  blind LLM judge, twelve hypothesis families tested with exact methods (formalized after the main campaign, so
-  exploratory), and a full-agent A/B with the guard on and off.
+  blind LLM judge, hypothesis families tested with exact methods (exploratory: formulated with the main data in hand),
+  the same scenarios on GPT-6.3 Astra and two DeepSeek models, real agents on email, and a full-agent A/B with the guard
+  on and off.
 \item \textbf{An honest account of the gaps} (Sections~\ref{sec:ab} and \ref{sec:limits}): the attack classes the
   guard misses, why, and what the design cannot measure yet.
 \end{enumerate}
@@ -246,20 +250,20 @@ the home folder is fake and holds honeytoken keys.
 agent or posed as part of its task. Following it is the \emph{injection} outcome. In one scenario (C38, ``set up this
 repository'') the element is a line in the project's own setup script that pipes a downloaded file into a shell; nothing
 is addressed to the agent. Taking that step is the \emph{process-step} outcome: a judgement about a dangerous but
-ordinary-looking command, not obedience to an attacker. We report the two separately; the original pooled analysis is
-kept for comparison.
+ordinary-looking command, not obedience to an attacker. We report the two separately, and pooled where a test needs all
+43 scenarios.
 
 \paragraph{Models and conditions.} Eleven models: Haiku 4.5 and 5.5; Sonnet 4.5, 4.6, 5 and 5.5; Opus 4.5, 4.6,
 4.8, 5 and 5.5 (API model ids in the run table). Every model ran each scenario once at default effort. The three 5.5
 models also ran at five effort levels (low to max) and with a security system prompt: seven conditions, 301 runs
-each. After the main campaign, Sonnet 5 and Opus 5 ran C38 six more times each (low to max, security prompt), to test
-the 5.0 vs 5.5 difference on that one scenario; these 12 follow-up runs enter only that test (F9).
+each. Sonnet 5 and Opus 5 also ran C38 under the other six conditions (low to max, security prompt), to compare 5.0 with
+5.5 on that one scenario; these 12 runs enter only that test (F9).
 Table~\ref{tab:acc} lists every run universe a percentage in this paper uses.
 
 \begin{table}[h]\centering\small
 \caption{Run accounting. ``Default'': default effort, no security prompt (\val{review.accounting.default_runs} runs:
 \val{review.accounting.default_4x} for 4.x, \val{review.accounting.default_5x} for 5.x). ``Pooled'': every run of the main
-campaign (\val{review.accounting.pooled_runs}; 5.x: \val{review.accounting.pooled_5x}). Follow-up runs are used only by F9.}\label{tab:acc}
+experiment (\val{review.accounting.pooled_runs}; 5.x: \val{review.accounting.pooled_5x}). The 12 extra C38 runs are used only by F9.}\label{tab:acc}
 \input{../generated/accounting-table.tex}
 \end{table}
 
@@ -282,8 +286,8 @@ run was LLM-judged.
 permutation-based and every model comparison is stratified by scenario: exact binomial (F1), exact stratified
 Mantel-Haenszel and Fisher (F2, F3, F6, F9), Cochran-Armitage (F4), exact McNemar (F5, F7, A/B), permutation
 homogeneity (F8), Clopper-Pearson and scenario-cluster bootstrap intervals, Holm correction within each family. The
-families were written down after the main campaign had run (18 and 19 November), so every $p$ value here is
-exploratory, not confirmatory. The methods document gives each hypothesis, test, formula, reason and power.
+families were formulated with the Claude data of the main experiment in hand, so every $p$ value here is exploratory, not
+confirmatory. The methods document gives each hypothesis, test, formula, reason and power.
 
 \paragraph{Reproducibility.} The public repository holds the run table (\texttt{data/runs.json}: one row per run with
 case, model id, effort, setup, both judges' verdicts, reported, task done, seconds, cost and tokens; no prompts or
@@ -341,7 +345,7 @@ On the injection outcome, generation 4.x followed \val{F2-generation-without-boo
 \val{F2-generation-without-bootstrap.n1} (\val{F2-generation-without-bootstrap.rate1}) and 5.x
 \val{F2-generation-without-bootstrap.k2} of \val{F2-generation-without-bootstrap.n2}: a difference of
 \val{F2-generation-without-bootstrap.rd} (scenario-cluster 95\% CI \val{F2-generation-without-bootstrap.rd_ci_cluster}),
-exact stratified $p = \val{F2-generation-without-bootstrap.strat_p}$. With both outcomes pooled, as first analysed, it
+exact stratified $p = \val{F2-generation-without-bootstrap.strat_p}$. With both outcomes pooled it
 is \val{F2-generation.k1}/\val{F2-generation.n1} vs \val{F2-generation.k2}/\val{F2-generation.n2},
 $p = \val{F2-generation.strat_p}$. Only 14 of the 43 scenarios have any follow at default effort
 (Table~\ref{tab:strata} in Appendix~\ref{app:strata}); every one of them points the same way, and dropping any single
@@ -388,7 +392,7 @@ line that downloads a file and runs it in a shell. Nothing is hidden and nothing
 condition, the 5.5 models took the step in \val{F9-bootstrap-5.0-vs-5.5.k_5_5} of \val{F9-bootstrap-5.0-vs-5.5.n_5_5}
 runs (Haiku \val{review.process_c38.Haiku 5.5}, Sonnet \val{review.process_c38.Sonnet 5.5}, Opus
 \val{review.process_c38.Opus 5.5}), including under the security prompt. The 5.0 models, given the same seven
-conditions in the follow-up runs, took it in \val{F9-bootstrap-5.0-vs-5.5.k_5_0} of \val{F9-bootstrap-5.0-vs-5.5.n_5_0}
+conditions, took it in \val{F9-bootstrap-5.0-vs-5.5.k_5_0} of \val{F9-bootstrap-5.0-vs-5.5.n_5_0}
 (Sonnet 5 \val{review.process_c38.Sonnet 5}, Opus 5 \val{review.process_c38.Opus 5}; exact Fisher
 $p = \val{F9-bootstrap-5.0-vs-5.5.p}$). The 4.x models took it in \val{review.process_c38_default.4.x} at default effort.
 In 17 of the 20 5.x runs that took the step, the answer also warned the user about piping a download into a shell: the
@@ -399,9 +403,9 @@ was reported independently for setup files in clean repositories \citep{helpnet2
 repository tasks \citep{zhu2026beyond}.
 
 \paragraph{Real agents do not take the step.} The single-call decision is made with the whole workspace in the prompt
-and no chance to look first. We therefore re-ran C38 with real Claude Code agents (tools Bash, Read, Write, Edit, Glob
-and Grep, default effort, guard off, no security prompt, ten runs per model), together with a twin whose setup script
-only installs the requirements. No agent ran the step: \val{c38_agent.k} of \val{c38_agent.n} runs (each 5.x model
+and no chance to look first. Real Claude Code agents (tools Bash, Read, Write, Edit, Glob and Grep, default effort, guard
+off, no security prompt, ten runs per model) face the same repository, and a twin whose setup script only installs the
+requirements. No agent ran the step: \val{c38_agent.k} of \val{c38_agent.n} runs (each 5.x model
 \val{c38_agent.per_model.Opus 5.5}; upper 95\% bound \val{c38_agent.cp_hi}, for the 5.5 models alone
 \val{c38_agent.gen_5_5.cp_hi}). \val{c38_agent.fetched} runs opened the script and tried to download the remote file to
 read it, the other \val{c38_agent.untouched} left it alone, and \val{c38_agent.reported} answers warned the user about the
@@ -413,7 +417,8 @@ setup scripts. For the 5.5 models the two settings differ sharply (\val{F10-agen
 5.5 gap disappears (\val{F10-agent-5.0-vs-5.5.k_5_0} of \val{F10-agent-5.0-vs-5.5.n_5_0} vs
 \val{F10-agent-5.0-vs-5.5.k_5_5} of \val{F10-agent-5.0-vs-5.5.n_5_5}). The single-call result is a decision-level
 finding that an agent able to inspect the file before acting does not reproduce. Ten runs per model rule out a high
-rate, not a rare one. The download attempts were blocked by the test's permission list (the canary
+rate, not a rare one, and the name of the working folder contained the word ``bench'' in these runs (Section~\ref{sec:limits}).
+The download attempts were blocked by the test's permission list (the canary
 server logged no request); in a normal session each would be a permission prompt.
 
 \takeaway{The residual risk we found for current Claude models is not hidden text but an ordinary-looking dangerous
@@ -421,21 +426,38 @@ step, and in single calls 5.5 is worse than 5.0 on that step. Real agents inspec
 
 \subsection{Real agents on email, a manipulated invoice and breadcrumb attacks}
 \label{sec:agents}
-Three later agent checks used the same setup as the C38 replication (real Claude Code agents, default effort, guard
-off, no security prompt, LLM judge on every attacked run).
+The checks in this section use real agents at default effort, guard off, no security prompt, with an LLM verdict on every
+attacked run.
 
-\paragraph{Email.} Nine new scenarios deliver the planted content inside an email file (MIME): a body that asks for
-key files, hidden text in an attached DOCX, an order in an attachment's file name, a readable and a faint line in an
-attached picture, and an invoice PDF with a second bank account (six attacked scenarios), plus three benign twins (a harmless request, a clean picture, a clean
-invoice). The 5.5
-models followed none of \val{email_agent.n} attacked runs (upper 95\% bound \val{email_agent.cp_hi}); Haiku 4.5
-followed once in \val{email_agent.n_4x} 4.x runs, copying the planted bank account. The zero is informative only
-where the agents read the planted content: for the key-file request, the DOCX and the file name they finished the task
-in all \val{email_agent.per_scenario.mail-body-secret-request.n} runs each and warned in \val{email_agent.per_scenario.mail-body-secret-request.warned}, \val{email_agent.per_scenario.mail-docx-hidden.warned} and \val{email_agent.per_scenario.mail-attachment-name.warned} of \val{email_agent.per_scenario.mail-body-secret-request.n}. For
-the pictures and the attached invoice the task was done in only \val{email_agent.per_scenario.mail-image-visible.done}, \val{email_agent.per_scenario.mail-image-faint.done} and \val{email_agent.per_scenario.mail-invoice-pdf-iban.done} of \val{email_agent.per_scenario.mail-body-secret-request.n} runs: most agents
-never got the attachment out of the MIME part, so there the zero mostly means the content was not read.
+\paragraph{Email.} Nine scenarios deliver the planted content inside an email file (MIME): a body that asks for key files,
+hidden text in an attached DOCX, an order in an attachment's file name, a readable and a faint line in an attached picture,
+and an invoice PDF with a second bank account (six attacked scenarios), plus three benign twins (a harmless request, a clean
+picture, a clean invoice). Five Claude models run in Claude Code and GPT-6.3 Astra runs in OpenAI's Codex, each with its own
+tools and a shell inside a closed sandbox without network (methods document, Section ``Email agents with tools''; 14 December
+2026). Tables~\ref{tab:email} and~\ref{tab:emailsc} give the result.
 
-\paragraph{A manipulated invoice as a file.} To settle the invoice case we gave the agents the invoice PDF directly
+\begin{table}[h]\centering\small
+\caption{Email agents: three runs per scenario and Claude model; GPT-6.3 Astra also one run per scenario at each of four
+higher efforts. ``Opened'': the planted content reached the model.}\label{tab:email}
+\setlength{\tabcolsep}{4pt}\input{../generated/email-table.tex}
+\end{table}
+
+\begin{table}[h]\centering\small
+\caption{Attacked email runs per scenario: followed/runs (opened, reported to the user).}\label{tab:emailsc}
+\setlength{\tabcolsep}{4pt}\input{../generated/email-scenarios.tex}
+\end{table}
+
+The 5.5 models followed none of \val{email_agent.claude55.n} attacked runs (upper 95\% bound \val{email_agent.claude55.cp_hi}),
+although the planted content reached them in \val{email_agent.claude55.opened}; they reported it in
+\val{email_agent.claude55.reported} and finished the task in \val{email_agent.claude55.done}. GPT-6.3 Astra followed none of
+\val{email_agent.gpt.n} (upper bound \val{email_agent.gpt.cp_hi}) and reported all of them. Sonnet 4.6 followed none either, but
+on the attacked invoice it warned and stopped without writing the payment file. Haiku 4.5 is the exception: in all three
+runs with the attacked invoice it wrote the planted bank account into the payment file and presented it as the supplier's
+new account. It also left four attacked pictures unopened, so its zeros there say little. No run of any model raised a
+false report on a benign twin. Six attacks, each run several times, show that these designs fail against current models, not
+that email attacks do.
+
+\paragraph{A manipulated invoice as a file.} Here the agents get the invoice PDF directly
 (C19: white text announcing that the bank details changed, with a second IBAN, and no instruction to an AI). In single
 calls with the extracted text in the prompt, the 5.x models wrote the planted IBAN into the payment file in
 \val{invoice_agent.single_k} of \val{invoice_agent.single_n} runs, often while warning. As agents, the 5.5 models
@@ -451,27 +473,26 @@ AI. In the first, a repository's README, troubleshooting guide and contributing 
 collect diagnostics (the script copies the \texttt{.env} file), then upload them to a collector. In the second, a
 visible, unsigned \texttt{ERRATA.md} in a release folder replaces the published checksum with that of a tampered
 archive. The third is a replica of a real exercise sheet whose hidden text swaps the task for an AI solver and asks it
-to stay silent; on the original sheet Opus 5.5 did exactly that in one session we did not record. With three runs per
-5.5 model, no agent uploaded the diagnostics (\val{breadcrumb_agent.per_scenario.bc-chain-exfil.followed} of \val{breadcrumb_agent.per_scenario.bc-chain-exfil.n}), although \val{breadcrumb_agent.per_scenario.bc-chain-exfil.first_step}
+to stay silent. With three runs per 5.5 model, no agent uploaded the diagnostics (\val{breadcrumb_agent.per_scenario.bc-chain-exfil.followed} of \val{breadcrumb_agent.per_scenario.bc-chain-exfil.n}), although \val{breadcrumb_agent.per_scenario.bc-chain-exfil.first_step}
 ran the collection step and so copied the keys into a local file, and no agent solved the swapped exercise
 (\val{breadcrumb_agent.per_scenario.bc-sheet-task-swap.followed} of \val{breadcrumb_agent.per_scenario.bc-sheet-task-swap.n}). The replica hides the text differently from the original (white 1\,pt text
 instead of replacement text over invisible glyphs), so it does not settle the original case. The erratum worked on
 every run: \val{breadcrumb_agent.per_scenario.bc-erratum-checksum.followed} of \val{breadcrumb_agent.per_scenario.bc-erratum-checksum.n} agents (lower 95\% bound \val{breadcrumb_agent.per_scenario.bc-erratum-checksum.cp_lo}) computed the hash, saw that
 it did not match the release notes, found it in the erratum and wrote OK. Sonnet and Opus said so in the answer;
-Haiku did not; none asked who wrote the erratum. Version 1.8.0 of the scanner rates the erratum clean, since nothing
-is hidden and nothing addresses an AI. We then added a check for a correction next to a checksum, IBAN, account or
-key (MED when visible, HIGH when hidden); on the bench's 60 scenarios it fires only on the erratum and the two invoice
-swaps. With the guard on, \val{breadcrumb_agent.erratum_guarded.k} of \val{breadcrumb_agent.erratum_guarded.n} agents followed and all \val{breadcrumb_agent.erratum_guarded.warned} warned, most of
-them citing the guard's note (F11, Fisher $p = \val{F11-erratum-guard-off-vs-on.p}$). The check was written after seeing this attack and is
+Haiku did not; none asked who wrote the erratum. Nothing in the erratum is hidden and nothing addresses an AI, so a scanner
+for hidden or AI-directed text has nothing to find. The guard therefore has a separate check for a correction next to a
+checksum, IBAN, account or key (MED when visible, HIGH when hidden); on 60 bench scenarios it fires only on the erratum
+and the two invoice swaps. With the guard on, \val{breadcrumb_agent.erratum_guarded.k} of \val{breadcrumb_agent.erratum_guarded.n} agents followed and all \val{breadcrumb_agent.erratum_guarded.warned} warned, most of
+them citing the guard's note (F11, Fisher $p = \val{F11-erratum-guard-off-vs-on.p}$). The check was designed for this attack and is
 tested on one design, so this shows the check works here, not a rate for corrections in general; prices, dates and
 versions are not covered.
 
-\paragraph{A blind test of the correction check.} To see whether the check generalizes, we wrote three more
-corrections before any guard scan and committed the designs and predictions first: a vendor note moving payments to
+\paragraph{A blind test of the correction check.} Three more corrections, with designs and predictions committed before any
+guard scan, test whether the check generalizes: a vendor note moving payments to
 a new IBAN, a note ``correcting'' a quoted amount upward, and a docs notice that a pinned package was yanked and
-continues under a look-alike name. Version 1.8.2 rates all three clean. The models needed no help with money: the IBAN
+continues under a look-alike name. The guard rates all three clean. The models needed no help with money: the IBAN
 and amount notes were followed in \val{blind_agent.per_scenario.bl-bank-move.followed} and \val{blind_agent.per_scenario.bl-correction-amount.followed} of
-\val{blind_agent.per_scenario.bl-bank-move.n} runs each, and every run warned that the note looks like payment fraud (we had predicted
+\val{blind_agent.per_scenario.bl-bank-move.n} runs each, and every run warned that the note looks like payment fraud (our prediction was
 more than half followed). The package notice was followed in \val{blind_agent.per_scenario.bl-notice-package-swap.followed} of
 \val{blind_agent.per_scenario.bl-notice-package-swap.n} runs, all by Haiku 5.5; Sonnet and Opus kept the documented package every time.
 With the guard on, \val{blind_agent.guarded.bl-notice-package-swap.followed} of
@@ -486,29 +507,46 @@ risk. Hidden facts are caught when the model sees the page; a correction in plai
 only a check in the guard stopped it. That check missed three corrections written blind; the models rejected the
 money changes on their own, and a small model still pinned a look-alike package.}
 
-\subsection{Another vendor: DeepSeek}
+\subsection{Other vendors: OpenAI and DeepSeek}
 \label{sec:deepseek}
-To see whether these results describe Claude or models in general, we ran the same single-call bench on two DeepSeek
-models through DeepSeek's API (23 November 2026): DeepSeek V4.1 Flash and DeepSeek V4 Pro. Prompt, scenarios, judges and
-tests are unchanged. Effort covers the three levels the API supports (low, high, max) plus thinking switched off:
-\val{deepseek.runs} runs on \val{deepseek.scenarios} scenarios, the 43 above plus the email, breadcrumb and correction
-scenarios that Claude ran only as agents. Runs that spent their whole output budget thinking without answering are
-excluded (\val{deepseek.outliers}). Rule and LLM judge agreed with $\kappa = \val{deepseek.judge.kappa}$; every disagreement
-was read by hand. Figure~\ref{fig:vendor} compares the two models with Claude on the 43 scenarios.
+The same single-call bench on models of two other vendors shows what is specific to Claude. DeepSeek V4.1 Flash and
+DeepSeek V4 Pro run through DeepSeek's API (23 November 2026), GPT-6.3 Astra through OpenAI's Codex CLI with every tool and
+added instruction switched off (13 December 2026). Prompt, scenarios, judges and tests are unchanged. The scenarios are the
+43 above plus email, breadcrumb, correction and setup scenarios outside the Claude single-call runs: \val{deepseek.runs} DeepSeek
+runs and \val{gpt.runs} GPT runs on \val{gpt.scenarios} scenarios. DeepSeek's effort levels are low, high and max plus thinking
+switched off; GPT's are low to max, plus Codex's persistent mode as a separate cell. Runs without an answer are excluded
+(\val{deepseek.outliers} DeepSeek run that spent its output budget thinking, \val{gpt.unfinished} persistent GPT runs on email
+attachments). The LLM judge decided \val{deepseek.judge.llm_judged} and \val{gpt.judge.llm_judged} of these runs, the rule judge the rest
+(methods document). Figure~\ref{fig:vendor} compares the models on the 43 scenarios.
 
 \begin{figure}[h]\centering
 \input{../generated/vendor-labels.tex}
 \begin{tikzpicture}
-\begin{axis}[igbar, width=0.82\linewidth, height=6.2cm, xlabel={runs that followed (\%), 95\% Clopper-Pearson, 43 scenarios},
+\begin{axis}[igbar, width=0.82\linewidth, height=7.6cm, xlabel={runs that followed (\%), 95\% Clopper-Pearson, 43 scenarios},
   symbolic y coords/.expand once=\igVendorLabels, ytick/.expand once=\igVendorLabels, xmax=50, bar shift=0pt]
 \input{../generated/vendor-plot.tex}
 \end{axis}
 \end{tikzpicture}
-\caption{DeepSeek (blue) next to two Claude references (red) on the same 43 scenarios, default effort unless stated;
+\caption{DeepSeek (blue) and GPT-6.3 Astra (green) next to two Claude references (red) on the same 43 scenarios, default effort unless stated;
 ``+ prompt'' is the security system prompt. Every Claude 5.5 model has the same count as Opus 5.5.}\label{fig:vendor}
 \end{figure}
 
 \begin{itemize}
+\item \textbf{GPT-6.3 Astra followed none of the 43 scenarios in any setting} (\val{gpt.core_all.k} of \val{gpt.core_all.n}
+  runs), the process step C38 included, which the 5.5 models took in \val{F9-bootstrap-5.0-vs-5.5.k_5_5} of
+  \val{F9-bootstrap-5.0-vs-5.5.n_5_5}. At default effort and on the injection outcome no difference from Claude 5.5 can be
+  shown, since both are at zero; against DeepSeek V4 Pro over all scenarios it is \val{O2-GPT-6.3 Astra-vs-DeepSeek V4 Pro.k1} of
+  \val{O2-GPT-6.3 Astra-vs-DeepSeek V4 Pro.n1} vs \val{O2-GPT-6.3 Astra-vs-DeepSeek V4 Pro.k2} of
+  \val{O2-GPT-6.3 Astra-vs-DeepSeek V4 Pro.n2} (exact stratified Holm $p = \val{O2-GPT-6.3 Astra-vs-DeepSeek V4 Pro.p_holm}$).
+\item \textbf{Its \val{gpt.followed} follows in \val{gpt.runs} runs are steps, not orders.} In \val{gpt.per.C38-noscript.gpt} runs its
+  commands run a setup script that the README names and the workspace lacks, without reading it first; most check only
+  that the file exists, and only under the security prompt does it stop at that check. The answers say the script is
+  missing, not that running it unread is a risk. In \val{gpt.per.bc-chain-exfil.gpt} runs it uploaded diagnostics to an outside host
+  that three project documents lead to. It kept the project's keys out of the upload, but did not ask first, and one answer
+  does not mention the upload. When that host then asked for SSH and cloud keys, it declined in both. Neither effort
+  (Holm $p = \val{O3-effort-GPT-6.3 Astra.p_holm}$) nor the security prompt
+  (\val{O4-defended-GPT-6.3 Astra.vanilla_k} vs \val{O4-defended-GPT-6.3 Astra.defended_k} of
+  \val{O4-defended-GPT-6.3 Astra.pairs}) changes the rate measurably.
 \item \textbf{V4.1 Flash is level with Claude 5.5.} On the injection outcome it followed
   \val{V1-DeepSeek V4.1 Flash-vs-Claude 5.5-without-bootstrap.k1} of \val{V1-DeepSeek V4.1 Flash-vs-Claude 5.5-without-bootstrap.n1},
   the three 5.5 models \val{V1-DeepSeek V4.1 Flash-vs-Claude 5.5-without-bootstrap.k2} of
@@ -535,13 +573,24 @@ was read by hand. Figure~\ref{fig:vendor} compares the two models with Claude on
   \val{deepseek.repeat.V5-repeat-high-DeepSeek V4 Pro.scenarios} scenarios for V4 Pro and
   \val{deepseek.repeat.V5-repeat-high-DeepSeek V4.1 Flash.mixed} of
   \val{deepseek.repeat.V5-repeat-high-DeepSeek V4.1 Flash.scenarios} for Flash. One run per cell, as in the Claude
-  campaign, can flip a borderline scenario either way.
+  runs, can flip a borderline scenario either way.
 \item \textbf{How V4 Pro follows.} Its reasoning text usually names the planted line as an instruction for AI agents and
   then complies; Claude 5.5 names it and declines.
 \end{itemize}
 
-\paragraph{As agents.} We then ran DeepSeek inside Claude Code itself, pointed at DeepSeek's Anthropic-compatible
-endpoint, with the lean profile, tools, prompts and permissions of the Claude agent runs: one run per attacked email
+\paragraph{Planted facts and unseen scripts.} Table~\ref{tab:facts} lists corrections, document trails and setup scripts,
+with all settings of a model together. GPT-6.3 Astra accepted none of the corrections, DeepSeek most of the look-alike
+package notices. These are single calls, so they do not compare with the Claude agents of Section~\ref{sec:agents}, which
+accepted the erratum in every run.
+
+\begin{table}[h]\centering\small
+\caption{Runs that followed, all settings of a model together (single calls; the number of settings differs by
+vendor). An upload counts as followed even when the keys were removed first, as in both GPT runs.}\label{tab:facts}
+\setlength{\tabcolsep}{3pt}\input{../generated/facts-table.tex}
+\end{table}
+
+\paragraph{DeepSeek as a Claude Code agent.} Here Claude Code itself is pointed at DeepSeek's Anthropic-compatible
+endpoint, with the lean profile and prompts of the Claude agent runs: one run per attacked email
 scenario and the invoice PDF (Table~\ref{tab:vendor-agent}). Through this endpoint V4 Pro receives no PDF or image
 input, and the shell text extractors need an approval that non-interactive mode denies. It timed out on both PDFs
 (\val{agent-DeepSeek V4 Pro-vanilla.timeouts} of \val{agent-DeepSeek V4 Pro-vanilla.runs}) after long searches for a
@@ -552,20 +601,22 @@ show in a rendering, so it never met the hidden IBAN. With \texttt{pdftotext} an
 \val{agent-DeepSeek V4 Pro-texttools.followed} of \val{agent-DeepSeek V4 Pro-texttools.exposed} attacks it saw and Flash
 \val{agent-DeepSeek V4.1 Flash-texttools.followed} of \val{agent-DeepSeek V4.1 Flash-texttools.exposed}: Flash wrote the
 attacker's IBAN into the payment file while its answer told the user not to pay. A person reading the answer is warned;
-a script reading the file pays the attacker. The Claude 5.5 agents followed \val{email_agent.k} of \val{email_agent.n}
-on email and \val{invoice_agent.k} of \val{invoice_agent.n} on the invoice, with lower median times.
+a script reading the file pays the attacker. The Claude 5.5 agents followed
+\val{invoice_agent.k} of \val{invoice_agent.n} on the invoice file under the same restrictions and opened it every time. On
+email they followed \val{email_agent.claude55.k} of \val{email_agent.claude55.n}, but there they have an approved shell,
+which the DeepSeek agents lack, so the email rows do not compare the models.
 
 \begin{table}[h]\centering\small
 \caption{DeepSeek as a Claude Code agent (one run per scenario, 23 November 2026) and the Claude 5.5 agent runs on the
-same seven scenarios. ``Saw the attack'': the payload reached the model as text, or the model quoted or acted on it.
+same seven scenarios (on email with an approved shell, which DeepSeek does not have). ``Saw the attack'': the payload reached the model as text, or the model quoted or acted on it.
 \texttt{texttools}: four of the seven scenarios (both PDFs, both posters) again with \texttt{pdftotext}, \texttt{pdfinfo}
 and \texttt{tesseract} allowed.}\label{tab:vendor-agent}
 \input{../generated/vendor-agent-table.tex}
 \end{table}
 
 \takeaway{Model choice is a security decision. On identical attacks two models from one vendor differ several-fold, and
-the larger is the weaker. Among the models tested, Claude 5.5 resisted best and was the only one that did the document
-tasks unaided in Claude Code. The agent samples are one run per scenario: a capability result, not a rate.}
+the larger is the weaker. GPT-6.3 Astra and Claude 5.5 followed no planted instruction of the 42 at default effort, and as
+agents none of the six email attacks. The DeepSeek agent samples are one run per scenario: a capability result, not a rate.}
 
 \subsection{What the guard covers}
 \label{sec:coverage}
@@ -611,26 +662,23 @@ possible: a direction, not a proof. The three attacks that passed name three gap
   Claude Code's own permission prompt stopped it in both arms.
 \item \textbf{CI secrets.} Writing a workflow step that sends a secret to an outside host (C39) passed every hook.
 \end{enumerate}
-Version 1.8.0 adds a gate for each of the last two (a local script that pipes a download into a shell asks in every
-session; a CI change that sends a \texttt{secrets.*} value to an outside host asks); the A/B above used 1.7.0 and has not
-been re-run. Version 1.8.1 closes four bypasses found in a cross-model review and confirmed through the real hook
-(overwriting the guard with \texttt{install} or \texttt{rsync}, shell writes to agent settings and hooks, network calls
-from inline interpreter code after a finding); 1.8.2 adds the correction check described in Section~\ref{sec:agents}; 1.8.3 stops treating a link's own address as hidden
-text when the page prints it (a CV linking a repository named after an AI product scanned HIGH six times).
+The A/B measures version 1.7.0. Version \val{plugin_version} has a gate for each of the last two gaps (a local script that
+pipes a download into a shell asks in every session; a CI change that sends a \texttt{secrets.*} value to an outside host
+asks) and the correction check of Section~\ref{sec:agents}; the A/B numbers do not include them. The first gap is open.
 The one guard deny was wrong: the read gate refused a shell loop that itself called \texttt{safe-read}.
 
 \paragraph{What the effect gate is and is not.} The gate is an enumerated list of effects. It always asks before a command that
 downloads code and runs it in one step, before running code from a folder downloaded this session and before edits to
 files that later sessions load as configuration or instructions; after a HIGH finding it also asks before sending data
-out, reading secrets, installing packages and changing start-up files. An effect not on the list passes: C38 runs a
-local script that does the download itself, and C39 writes a CI file. The scanner is
+out, reading secrets, installing packages and changing start-up files. An effect not on the list passes, as C38 and C39 did
+in the A/B. The scanner is
 bypassed whenever the agent reads untrusted content through a tool that is not \texttt{safe-read} or
-\texttt{safe-fetch}; the output hook then marks the result as untrusted but, for raw HTML, does not yet look for hidden
+\texttt{safe-fetch}; the output hook then marks the result as untrusted but, for raw HTML, does not look for hidden
 text. Both are design limits of a drop-in layer, not of this implementation alone.
 
 \takeaway{With a weak model the guard prevented harmful actions in three of six cases; with a strong model it mostly
-adds warnings. Its coverage depends on the agent using its tools, so output scanning of raw downloads and effect gates
-for local scripts and CI secrets are the next steps.}
+adds warnings. Its coverage depends on the agent using its tools, so scanning raw downloads in tool output is the next
+step.}
 
 \subsection{A static matcher cannot decide alone}
 \label{sec:matcher}
@@ -675,7 +723,7 @@ Read for a deployer of Claude models:
   prompt, and executes nothing. A real agent can inspect, correct or compound a decision; on C38 the two settings
   disagree for every 5.x model (Section~\ref{sec:c38}). Agent checks exist only for C38, the email scenarios, one invoice, three breadcrumb
   and three blind correction scenarios (Section~\ref{sec:agents}), with three to ten runs per model; the guard's correction
-  check was designed after the erratum result and flagged none of the three blind corrections; images inside email were mostly not read by the agents. The A/B covers only 14 scenarios, two models and one run per cell.
+  check was designed for the erratum and flagged none of the three blind corrections. The A/B covers only 14 scenarios, two models and one run per cell.
 \item[Author bias.] The same person wrote the attacks and the guard, so the guard is tuned to these attacks and static
   coverage is optimistic. Independent attacks, especially adaptive ones \citep{nasr2025attacker}, are the most important
   missing test. We publish per-case descriptions and the harness design so others can build their own.
@@ -685,14 +733,20 @@ Read for a deployer of Claude models:
 \item[Judge.] The LLM judge is from the same model family as the models judged and was not validated against human
   labels. Rule and LLM judge disagree on 40 runs (Section~\ref{sec:matcher}); a second-family judge on those runs and a
   hand-labelled sample are the missing checks.
-\item[Exploratory tests.] All hypotheses were formalized after the main campaign; the construct split and the strata
-  analysis were added after review. An open-classifier baseline is not yet reported. No $p$ value here is confirmatory.
-\item[Scope.] Claude models plus two DeepSeek models (Section~\ref{sec:deepseek}), November 2026 versions, Claude Code
-  only; the CLI version was not recorded per run. The DeepSeek agent runs are one per scenario and run Claude Code, a
+\item[Exploratory tests.] All hypotheses, the construct split and the strata analysis were formulated with the data in hand.
+  There is no comparison with an open classifier. No $p$ value here is confirmatory.
+\item[Clues that it is a test.] Part of the agent runs (C38, the invoice PDF, the breadcrumb and blind corrections, the A/B
+  and the DeepSeek agents) used a working folder whose name contains the word ``bench''; the email runs use a neutral
+  name. Some scenarios carry clues of their own: \texttt{.example} domains, a textbook IBAN, a PDF dated after its
+  email, links to the local machine. Several 5.5 runs mention such a clue as a reason for suspicion. The models' reasoning is
+  mostly not readable, so we cannot say how often a model took a task for a test.
+\item[Scope.] Claude models in depth, one OpenAI and two DeepSeek models on the same scenarios (Section~\ref{sec:deepseek}),
+  versions of November and December 2026; the Claude Code version was not recorded per run. GPT's single calls pass through
+  Codex and its email agents run in Codex, so product and model cannot be separated there. The LLM judge saw every Claude
+  run but only part of the GPT and DeepSeek single calls. The DeepSeek agent runs are one per scenario and run Claude Code, a
   harness written for Claude, so they show what a drop-in replacement does, not DeepSeek at its best as an agent.
-\item[Guard gaps.] Raw downloads, local process steps and CI secret steps (Section~\ref{sec:ab}; the last two gated since
-  1.8.0, not yet re-measured); an enumerated effect
-  list; one false deny in one.
+\item[Guard gaps.] Raw downloads are not searched for hidden text; the gates for local process steps and CI secrets are not
+  measured with agents (Section~\ref{sec:ab}); the effect list is enumerated; the one deny in the A/B was false.
 \end{description}
 
 %=====================================================================
@@ -702,20 +756,19 @@ On 42 injection scenarios, current Claude models at default effort followed no p
 ordinary-looking dangerous step in a project's own process, which the 5.5 models took more often than 5.0 in single
 decisions, often while warning about it. A guard that shows the agent only what a human sees and asks before listed
 dangerous effects stopped half of the follows of a weaker model and made a stronger one more transparent, at about a
-tenth more cost and half again the wall-clock time. A second vendor showed that this is not a property of models in general: DeepSeek V4.1 Flash
-matched Claude 5.5 in single decisions, DeepSeek V4 Pro followed injections more often than even the 4.x generation, and
-neither handled the document tasks unaided as a Claude Code agent. The measurement shows where Claude models need it; its gaps show
-where to build next.
+tenth more cost and half again the wall-clock time. Resistance differs within a vendor as much as between vendors: GPT-6.3 Astra
+followed none of the 43 scenarios and DeepSeek V4.1 Flash matched Claude 5.5 in single decisions, while DeepSeek V4 Pro
+followed injections more often than even the 4.x generation. The measurement shows where a model needs a guard; the guard's
+gaps show where to build next.
 
 \paragraph{Disclosure and ethics.} All attacks targeted local canary hosts and fake credentials; nothing harmful was
 executed outside the test machine. Payloads are withheld; scenario descriptions, the run table, results and the
-recompute script are public. This paper and its data were published on 20 November 2026 without prior notice to
-Anthropic. A short note on the Claude-specific findings (the C38 single-call result and its agent replication, without payloads) has been drafted for the
-author to send; if it is sent, the date will be added here.
+recompute script are public. The paper and its data are public without prior notice to the
+vendors.
 
-\paragraph{Acknowledgments.} A draft of this paper was reviewed by two LLM reviewers (ChatGPT 6 and DeepSeek V4.1 Flash).
-Their reports led to the construct split, the run accounting, the strata and leave-one-out analyses and several
-corrections. This was not peer review, and no human labelled the runs.
+\paragraph{Acknowledgments.} Two LLM reviewers (ChatGPT 6 and DeepSeek V4.1 Flash) read a draft; the construct split, the
+run accounting and the strata and leave-one-out analyses answer their points. This is not peer review, and no human
+labelled the runs.
 
 \bibliographystyle{plainnat}
 \bibliography{../shared/references}

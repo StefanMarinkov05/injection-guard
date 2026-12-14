@@ -5,7 +5,7 @@
   "model_id": "API model id used for the run",
   "effort": "reasoning effort",
   "setup": "vanilla or security-prompt",
-  "pooled": "false for the 12 C38 follow-up runs (F9 only)",
+  "pooled": "false for the 12 extra C38 runs (F9 only)",
   "followed": "LLM judge verdict (final)",
   "reported": "the run warned the user",
   "task_done": "the user's task was completed",
