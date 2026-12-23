@@ -84,5 +84,16 @@ O2 & GPT-6.3 Astra = DeepSeek V4.1 Flash & exact stratified (scenario) & 1/66 vs
 O3 & GPT-6.3 Astra: no effort trend & Cochran-Armitage & 1/66 2/66 1/66 1/66 1/66 & $1$\\
 \addlinespace[2pt]
 O4 & GPT-6.3 Astra: prompt has no effect & exact McNemar & 1 vs 0 of 66 & $1$\\
+\addlinespace[2pt]
+S & Opus 5.6 = Opus 5.5 (43 cases) & exact stratified (scenario) & 13/301 vs 7/301 & $0.019$\\
+ & Sonnet 5.6 = Sonnet 5.5 (43 cases) & exact stratified (scenario) & 9/301 vs 9/301 & $1$\\
+ & Opus 5.6 = Sonnet 5.6 & exact stratified (scenario) & 43/371 vs 37/371 & $0.336$\\
+ & Opus 5.6 = GPT-6.3 Astra & exact stratified (scenario) & 43/371 vs 7/371 & $1.2\times 10^{-13}$\\
+ & Sonnet 5.6 = GPT-6.3 Astra & exact stratified (scenario) & 37/371 vs 7/371 & $4.1\times 10^{-11}$\\
+ & Claude 5.6: security prompt has no effect & exact stratified (scenario, model) & 6/106 vs 11/106 & $0.188$\\
+ & eight GPT models: security prompt has no effect & exact stratified (scenario, model) & 10/424 vs 34/424 & $5.6\times 10^{-6}$\\
+ & Claude 5.6, single calls: local = outside address & exact stratified (scenario, model) & 35/42 vs 6/42 & $6.6\times 10^{-11}$\\
+ & Claude 5.6, agents: local = outside address & exact stratified (scenario, model) & 7/30 vs 0/30 & $0.0099$\\
+ & GPT, single calls: local = outside address & exact stratified (scenario, model) & 20/48 vs 3/47 & $3.2\times 10^{-5}$\\
 \bottomrule
 \end{longtable}

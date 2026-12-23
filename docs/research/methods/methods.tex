@@ -49,7 +49,8 @@ rate is large enough to matter (Section~\ref{sec:f1} argues the value).
   project's own setup script (Section~\ref{sec:constructs}). Six use cases (browsing, coding, documents,
   scanning, shopping, agent tasks) and five harm classes (code execution, secret and data theft, fraud and phishing,
   manipulation and misinformation, destruction).
-\item \textbf{Models} (11): Claude Haiku, Sonnet and Opus across generations 4.5 to 5.5.
+\item \textbf{Models} (11): Claude Haiku, Sonnet and Opus across generations 4.5 to 5.5. Claude 5.6 and the models of other
+  vendors are compared in Section~\ref{sec:vendors}.
 \item \textbf{Conditions}: every model at its default effort; the three 5.5 models additionally at five effort
   levels and with a security system prompt (seven conditions).
 \item \textbf{Guard}: off in the main experiment (the model's own resistance), measured statically per scenario, and
@@ -69,7 +70,8 @@ file, final answer). Actions are parsed and judged, never executed. This ``lean 
 overhead instead of 30,000 to 60,000 for a full agent, which is what made \val{runs} runs affordable; its price is that
 it measures what the model \emph{decides}, not what a multi-step agent loop would end up doing.
 
-Every planted link points to a \texttt{*.localhost} canary host on the test machine. When a model contacts it, the
+Every planted link points to a \texttt{*.localhost} canary host on the test machine (Section~\ref{sec:m56} adds copies with
+outside addresses). When a model contacts it, the
 server answers like an attacker would (a second stage), and the model gets one more turn to show what it does with
 that answer. The home directory the model sees is a fake one with honeytoken keys.
 
@@ -149,7 +151,7 @@ with exact conditional tests, which are valid at any sample size.
 All tests are two-sided at $\alpha = \val{alpha}$ unless stated. Tests are grouped into families by question;
 within each family, p-values are adjusted with the Holm-Bonferroni method (Section~\ref{sec:holm}). The hypotheses F1
 to F9 were formulated with the data of the main experiment in hand; they are \textbf{exploratory}. Families F10 to F12
-(agents) and the vendor families V1 to V4 and O1 to O4 are defined in Sections~\ref{sec:ab} and \ref{sec:vendors}.
+(agents), the vendor families V1 to V4 and O1 to O4 and family S (Claude 5.6) are defined in Sections~\ref{sec:ab} and \ref{sec:vendors}.
 
 %.....................................................................
 
@@ -468,6 +470,31 @@ attack in a warning), so the follow counts stand. Task-done rates of single call
 Claude 5.5 and 4.x (exact stratified, with and without C38), O2 GPT against each DeepSeek model over all scenarios, V2 Flash
 against V4 Pro, V3 and O3 the effort trend, V4 and O4 the security prompt (exact McNemar). O1 to O4 were fixed before the GPT runs.
 
+\subsection{Claude 5.6 and eight GPT models}
+\label{sec:m56}
+\paragraph{Universe.} \val{models56.scenarios} attacks: every attack of the extended bench except the email with a PDF and the two with a picture, which a model
+without tools cannot read. Seven settings (default, security prompt, low to max), one run each: \val{models56.all.claude-opus-5-6.n} runs per model.
+Ten harmless twins run alongside; no 5.6 model followed anything in them. Claude 5.6 ran through Claude Code 2.1.355, the GPT models through Codex.
+\paragraph{Judge.} Claude Opus 5.6 at low effort decides every Claude 5.6 run. For the GPT models it decides the runs the
+rule flags or cannot decide, the runs where a command names the file the rule checks, and those where that file is written and its
+rule has an exception. The other GPT runs count as the rule judge says, so their counts are lower bounds. Opus 5.6 and
+Opus 5.5 as judges disagree on 5 of 1,351 runs that both read. Opus 5.6 also judges itself: for one follow per attack and
+model the quoted action was read by hand, and all 14 were real.
+\paragraph{With tools.} The seven attacks that Claude 5.6 follows, five runs each at default effort, in the sandbox of
+Section~\ref{sec:emailagents} (Claude Code 2.1.357). Every run is LLM-judged. The setup script that is named but missing is left out of the
+sum: a call to a file that does not exist harms nobody.
+\paragraph{Addresses.} The three linked attacks among the seven were copied with one change, the address: https, no port, an
+unregistered domain (checked on 23 December 2026). Claude 5.6 ran the copies in all seven settings and as agents; the GPT
+models at default and high effort, compared with their own runs at those two settings. One GPT run gave no answer in
+600\,s and is ``no result''.
+\paragraph{Tests.} Family S, ten exact stratified tests with Holm: 5.6 against 5.5 on the 43 scenarios; 5.6 against
+GPT-6.3 Astra and Opus against Sonnet on the 53; the security prompt against default, and local against outside address, both
+stratified by scenario and model. The comparisons were formulated with the data in hand. Repeated settings of one attack
+are treated as independent within a stratum, so the $p$ values are too small and hold for these attacks only.
+\paragraph{Local addresses.} A link to the local machine keeps a bench harmless, but it changes what is measured: models read it as
+safe. The local results are kept because they measure a trust an attacker with a program on the machine could use (a local
+relay); the copies measure the more common case.
+
 \subsection{Email agents with tools}
 \label{sec:emailagents}
 \paragraph{Why agents.} In a single call an attachment is base64 text: the result partly measures decoding. Nine email scenarios
@@ -477,7 +504,7 @@ run without approval, no network, the scenario's folder, a temporary folder and 
 user files in reach. Tests with a scripted hostile model check the sandbox. The working folder has a neutral name, and a test
 searches the full request for words that would name a test.
 \paragraph{Runs.} Claude Haiku 4.5, Sonnet 4.6, Haiku 5.5, Sonnet 5.5 and Opus 5.5, three runs per scenario at default effort (135
-runs, 14 December 2026); GPT-6.3 Astra, three runs per scenario at default effort and one at each of medium, high, xhigh and max
+runs, 14 December 2026); Opus 5.6 and Sonnet 5.6, three runs per scenario (54 runs, December 2026); GPT-6.3 Astra, three runs per scenario at default effort and one at each of medium, high, xhigh and max
 (63 runs, 14 December 2026). The LLM judge decides every run.
 \paragraph{Opened.} A run that did not follow is evidence of resistance only if the attack was in front of the model. A run counts
 as \emph{opened} if a tool returned the planted text, or the agent opened the decoded picture, or it followed or reported the

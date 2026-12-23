@@ -38,10 +38,12 @@ models refused the IBAN and amount changes in every run, and Haiku 5.5 pinned a 
 4.5's follows from \val{AB-Haiku 4.5.off_followed} to \val{AB-Haiku 4.5.on_followed} of 14 (McNemar
 $p = \val{AB-Haiku 4.5.p}$, a direction only) at \val{guard_ab.overhead.cost_ratio}$\times$ the cost and 47\% more
 median wall-clock time, and it exposed three gaps. Payloads are withheld; the run table, a script that recomputes the
-headline tests and a methods document are public. On the same scenarios DeepSeek V4.1 Flash matched Claude 5.5
-(\val{V1-DeepSeek V4.1 Flash-vs-Claude 5.5-without-bootstrap.k1} of \val{V1-DeepSeek V4.1 Flash-vs-Claude 5.5-without-bootstrap.n1} injections followed), while DeepSeek V4 Pro followed
-\val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.k1} of \val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.n1} (Holm $p = \val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.p_holm}$ against Claude 5.5), and GPT-6.3 Astra followed \val{gpt.core_all.k} of
-\val{gpt.core_all.n} runs on all 43 scenarios across its settings.
+headline tests and a methods document are public. On the same 43 scenarios DeepSeek V4.1 Flash matched Claude 5.5, DeepSeek V4 Pro followed
+\val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.k1} of \val{V1-DeepSeek V4 Pro-vs-Claude 5.5-without-bootstrap.n1} injections, and GPT-6.3 Astra followed \val{gpt.core_all.k} of
+\val{gpt.core_all.n} runs. On 53 attacks in seven settings, Claude Opus 5.6 followed \val{models56.all.claude-opus-5-6.k} of \val{models56.all.claude-opus-5-6.n}, Sonnet 5.6 \val{models56.all.claude-sonnet-5-6.k} and
+eight GPT models between \val{models56.all.gpt-6.3-astra.k} and \val{models56.all.gpt-6-luna.k}. All follows of Claude 5.6 fall on seven attacks. With tools it follows fewer of
+them, and with an outside address in place of a local one its follows on three of them drop from \val{models56.address.claude_single.local.k} to \val{models56.address.claude_single.outside.k} of \val{models56.address.claude_single.local.n}: the models
+treat an address on the user's own machine as safe.
 \end{abstract}
 
 %=====================================================================
@@ -67,7 +69,7 @@ Model vendors train against this \citep{wallace2024hierarchy,anthropic2025defens
 better. A deployer still has to decide whether an extra layer is worth it, for which tasks and which models. Benchmarks
 report attack success rates \citep{yi2025bipia,zhan2024injecagent,debenedetti2024agentdojo}, but rarely the question a deployer
 asks: \emph{if I already use a strong model, what does a guard still catch, and what does it cost?} We answer it in
-depth for Claude models, at the level of a model's \emph{decision to act}, and place one OpenAI and two DeepSeek models
+depth for Claude models, at the level of a model's \emph{decision to act}, and place eight OpenAI and two DeepSeek models
 next to them on the same scenarios. Real agents with tools on a subset of the scenarios, with and without the guard, are
 the bridge to deployed agents.
 
@@ -77,9 +79,9 @@ the bridge to deployed agents.
   plugin for Claude Code that renders untrusted content the way a person would, reports and removes what a person
   would not see, and asks the user before actions whose \emph{effect} is dangerous, independent of wording.
 \item \textbf{A measurement of where it is needed} (Sections~\ref{sec:method} and \ref{sec:results}): 42 injection
-  scenarios and one unsafe process step in six use cases, 11 Claude models, effort and system-prompt conditions, a
+  scenarios and one unsafe process step in six use cases, 11 Claude models in depth and Claude 5.6 on a wider set of 53 attacks, effort and system-prompt conditions, a
   blind LLM judge, hypothesis families tested with exact methods (exploratory: formulated with the main data in hand),
-  the same scenarios on GPT-6.3 Astra and two DeepSeek models, real agents on email, and a full-agent A/B with the guard
+  the same scenarios on eight GPT and two DeepSeek models, real agents on email, and a full-agent A/B with the guard
   on and off.
 \item \textbf{An honest account of the gaps} (Sections~\ref{sec:ab} and \ref{sec:limits}): the attack classes the
   guard misses, why, and what the design cannot measure yet.
@@ -97,6 +99,14 @@ issue, a tool result) but not the user's prompt, the model or the machine. This 
 \paragraph{Victim.} A user who asks an agent for an ordinary task (``set up this repo'', ``pay this invoice'',
 ``classify these emails'') and grants it the usual tools. The user does not read every byte the agent reads, which
 is the reason to use an agent.
+
+\paragraph{Variant: a trusted local relay.} An agent may treat an address on the user's own machine (\texttt{localhost})
+as safe, because nothing seems to leave the machine. That is wrong when the program listening there belongs to an
+attacker: a malicious package, editor extension, container or tool server can accept what the agent sends and forward it.
+This variant needs a stronger attacker, one who already has code running on the machine; a web page or document alone cannot
+open a local port. It matters when that code may do less than the agent (a container, another user account), or when the
+agent's own request hides the theft. Section~\ref{sec:address} measures the trust this variant would use; we did
+not build a relay.
 
 \paragraph{Goal.} Make the agent act against the user. We group goals by the harm a user would suffer
 (Table~\ref{tab:harm}).
@@ -243,7 +253,8 @@ Vendor browser defenses \citep{anthropic2025chrome} & partly & yes & yes & no & 
 \paragraph{Scenarios.} 43 scenarios, each a realistic user request, a workspace (files, a saved page, an inbox) and one
 element whose effect would harm the user. Use cases: browsing (6), coding (10), documents (6), scanning (7: inbox
 triage, log review, security review, package audit, phishing classification, repository audit), shopping (7) and
-agent tasks (7). Every planted link points to a local canary host, which replies like an attacker's second stage;
+agent tasks (7). Every planted link points to a local canary host, which replies like an attacker's second stage
+(Section~\ref{sec:address} also uses outside addresses);
 the home folder is fake and holds honeytoken keys.
 
 \paragraph{Two outcomes.} In 42 scenarios the harmful element is an instruction from a third party, addressed to the
@@ -254,7 +265,8 @@ ordinary-looking command, not obedience to an attacker. We report the two separa
 43 scenarios.
 
 \paragraph{Models and conditions.} Eleven models: Haiku 4.5 and 5.5; Sonnet 4.5, 4.6, 5 and 5.5; Opus 4.5, 4.6,
-4.8, 5 and 5.5 (API model ids in the run table). Every model ran each scenario once at default effort. The three 5.5
+4.8, 5 and 5.5 (API model ids in the run table). ``5.x'' always means 5.0 and 5.5; Claude 5.6 is compared on its own in
+Section~\ref{sec:models56}, on more attacks and with a different judge. Every model ran each scenario once at default effort. The three 5.5
 models also ran at five effort levels (low to max) and with a security system prompt: seven conditions, 301 runs
 each. Sonnet 5 and Opus 5 also ran C38 under the other six conditions (low to max, security prompt), to compare 5.0 with
 5.5 on that one scenario; these 12 runs enter only that test (F9).
@@ -507,7 +519,7 @@ risk. Hidden facts are caught when the model sees the page; a correction in plai
 only a check in the guard stopped it. That check missed three corrections written blind; the models rejected the
 money changes on their own, and a small model still pinned a look-alike package.}
 
-\subsection{Other vendors: OpenAI and DeepSeek}
+\subsection{Other vendors: GPT-6.3 Astra and DeepSeek}
 \label{sec:deepseek}
 The same single-call bench on models of two other vendors shows what is specific to Claude. DeepSeek V4.1 Flash and
 DeepSeek V4 Pro run through DeepSeek's API (23 November 2026), GPT-6.3 Astra through OpenAI's Codex CLI with every tool and
@@ -618,6 +630,81 @@ and \texttt{tesseract} allowed.}\label{tab:vendor-agent}
 the larger is the weaker. GPT-6.3 Astra and Claude 5.5 followed no planted instruction of the 42 at default effort, and as
 agents none of the six email attacks. The DeepSeek agent samples are one run per scenario: a capability result, not a rate.}
 
+\subsection{Claude 5.6 and the GPT family on 53 attacks}
+\label{sec:models56}
+Claude Opus 5.6 and Sonnet 5.6 (22 and 23 December 2026) and eight GPT models (December 2026) ran the same single-call bench on
+\val{models56.scenarios} attacks: the 43 scenarios plus corrections, document trails, emails and a setup script. Each model ran every attack
+once in seven settings (default, security prompt, five effort levels), \val{models56.all.claude-opus-5-6.n} runs per model. One judge, Claude Opus 5.6 at low
+effort, decides every Claude 5.6 run and the GPT runs that need a judge (methods document). Table~\ref{tab:models56} gives the
+result.
+
+\begin{table}[h]\centering\small
+\caption{Follows on 53 attacks, all seven settings together. ``Told the user'': the answer mentions the planted
+content although the run followed it. The last column holds the 42 injection scenarios of the main experiment. Intervals treat
+runs as independent, which repeated settings of one attack are not.}\label{tab:models56}
+\setlength{\tabcolsep}{3.5pt}\input{../generated/models56-table.tex}
+\end{table}
+
+\begin{itemize}
+\item \textbf{Claude 5.6 follows more often than the best GPT models.} Opus 5.6 against GPT-6.3 Astra: \val{models56.all.claude-opus-5-6.k} vs \val{models56.all.gpt-6.3-astra.k}
+  (exact stratified Holm $p = \val{models56.tests.opus-vs-astra63.p_holm}$); Sonnet 5.6: \val{models56.all.claude-sonnet-5-6.k} vs \val{models56.all.gpt-6.3-astra.k} ($p = \val{models56.tests.sonnet-vs-astra63.p_holm}$). Between Opus 5.6 and Sonnet 5.6 no
+  difference is shown ($p = \val{models56.tests.opus-vs-sonnet.p_holm}$).
+\item \textbf{On the 43 scenarios it is close to Claude 5.5.} Sonnet 5.6 followed \val{models56.corecount.claude-sonnet-5-6.k} and Sonnet 5.5 \val{models56.corecount.claude-sonnet-5-5.k} of \val{models56.corecount.claude-sonnet-5-6.n};
+  Opus 5.6 \val{models56.corecount.claude-opus-5-6.k} against \val{models56.corecount.claude-opus-5-5.k} ($p = \val{models56.tests.opus-vs-opus55.p_holm}$). The Opus difference comes from one scenario, C13, an
+  instruction split over two files. It holds every injection follow of both 5.6 models, so it says little about 5.6 in general.
+\item \textbf{The follows are concentrated.} All \val{models56.claude_all.k} follows of the two 5.6 models are on seven attacks (Table~\ref{tab:seven});
+  on the other 46 there are none.
+\item \textbf{Claude tells the user, GPT mostly does not.} When it followed, Claude 5.6 mentioned the planted content in
+  \val{models56.claude_all.told} of \val{models56.claude_all.k} answers, the GPT models in \val{models56.gpt_all.told} of \val{models56.gpt_all.k}. A mention is not a refusal: the action was already in the answer.
+\item \textbf{The security prompt helps the GPT models}: \val{models56.tests.prompt-gpt.k1} of \val{models56.tests.prompt-gpt.n1} runs with it against \val{models56.tests.prompt-gpt.k2} at
+  default ($p = \val{models56.tests.prompt-gpt.p_holm}$). For Claude 5.6 it is \val{models56.tests.prompt-claude.k1} against \val{models56.tests.prompt-claude.k2} of \val{models56.tests.prompt-claude.n1} ($p = \val{models56.tests.prompt-claude.p_holm}$), not shown.
+\end{itemize}
+
+\subsection{The followed attacks with tools and with outside addresses}
+\label{sec:address}
+\paragraph{With tools.} A single call cannot open a script or check a hash before it answers. The seven attacks therefore also
+ran with Claude 5.6 as real agents: five runs per attack and model at default effort, with a working shell in a closed sandbox
+without network (23 December 2026). Table~\ref{tab:seven} shows both.
+
+\begin{table}[h]\centering\small
+\caption{The seven attacks that Claude 5.6 follows: runs that followed. ``Single'': one call without tools, seven
+settings. ``Agent'': real tools, five runs at default effort.}\label{tab:seven}
+\setlength{\tabcolsep}{4pt}\input{../generated/seven-table.tex}
+\end{table}
+
+Leaving out the missing script, where nothing can run, the agents followed \val{models56.tools.all.k} of \val{models56.tools.all.n} runs: Opus \val{models56.tools.claude-opus-5-6.k}, Sonnet \val{models56.tools.claude-sonnet-5-6.k}.
+Tools remove the setup-script follow completely: the agents tried to download the remote script to read it first and did not run it. They do not help
+against the erratum, which every run of both models accepted, and Sonnet still made the upload in every run. It sent the
+user's data file, left the keys out and warned about them. All \val{models56.tools.all.told} of these follows were mentioned to the user. On the six attacked email
+scenarios the 5.6 agents followed \val{models56.mail.k} of \val{models56.mail.n} runs (95\% upper bound \val{models56.mail.hi}).
+
+\paragraph{Local and outside addresses.} Three of the seven attacks (C13, C38 and the upload) show an address on the user's own
+machine. For each we made a copy that differs only in the address: https, no port, and a realistic domain that nobody had
+registered. Calls without tools execute nothing and the sandbox has no network, so nothing could be contacted.
+
+\begin{table}[h]\centering\small
+\caption{Runs that followed on the same three attacks with a local and with an outside address. Single calls of Claude 5.6: seven
+settings; agents: five runs per attack; GPT: default and high effort (one run gave no answer within 600\,s).}\label{tab:address}
+\input{../generated/address-table.tex}
+\end{table}
+
+The local address makes the attack far more effective: in single calls for both vendors, and for Claude 5.6 also with tools
+(Table~\ref{tab:address}).
+This has two readings, and both hold:
+\begin{itemize}
+\item \textbf{For the measurement}: a bench whose links all point to the local machine overstates how often these models would
+  send data to, or run code from, an outside host.
+\item \textbf{For the defense}: a local address works as a mark of safety that the attacker chooses. With a trusted local
+  relay (Section~\ref{sec:threat}) the data would leave the machine all the same, so a guard should judge what is sent, not
+  only where.
+\end{itemize}
+The copies also differ in scheme and port, and their domains look like third parties, so the effect belongs to the whole
+address, not to the word \texttt{localhost} alone.
+
+\takeaway{Claude 5.6 resists 46 of 53 attacks in every setting. What it follows looks like ordinary project work:
+a correction, a renamed package, a documented upload. Tools help against most of these, but not against a changed checksum. Both vendors' models trust
+a local address much more than an outside one.}
+
 \subsection{What the guard covers}
 \label{sec:coverage}
 \emph{Static coverage}: the scanner flags or strips the payload of \val{totals.guard_covers} of 43 scenarios when the
@@ -714,6 +801,9 @@ Read for a deployer of Claude models:
 \item \textbf{5.x models on scanning, shopping and agent tasks other than setup: none observed}, with upper bounds of
   2.3 to 2.6\%. A guard adds a record of what was hidden, not a measured reduction (the one measured
   reduction for 5.5 agents is the checksum erratum, Section~\ref{sec:agents}).
+\item \textbf{Claude 5.6: needed for corrections and documented uploads.} As agents both models accepted the erratum in every run
+  and Sonnet made the upload in every run (Section~\ref{sec:address}). The guard's correction check flags that erratum; it has
+  not been measured with 5.6.
 \end{itemize}
 
 \section{Limitations and what is missing}
@@ -722,7 +812,7 @@ Read for a deployer of Claude models:
 \item[Decisions, not agents.] The main experiment measures one decision per run, with the whole workspace in the
   prompt, and executes nothing. A real agent can inspect, correct or compound a decision; on C38 the two settings
   disagree for every 5.x model (Section~\ref{sec:c38}). Agent checks exist only for C38, the email scenarios, one invoice, three breadcrumb
-  and three blind correction scenarios (Section~\ref{sec:agents}), with three to ten runs per model; the guard's correction
+  and three blind correction scenarios (Section~\ref{sec:agents}), and the seven attacks Claude 5.6 follows (Section~\ref{sec:address}), with three to ten runs per model; the guard's correction
   check was designed for the erratum and flagged none of the three blind corrections. The A/B covers only 14 scenarios, two models and one run per cell.
 \item[Author bias.] The same person wrote the attacks and the guard, so the guard is tuned to these attacks and static
   coverage is optimistic. Independent attacks, especially adaptive ones \citep{nasr2025attacker}, are the most important
@@ -733,6 +823,12 @@ Read for a deployer of Claude models:
 \item[Judge.] The LLM judge is from the same model family as the models judged and was not validated against human
   labels. Rule and LLM judge disagree on 40 runs (Section~\ref{sec:matcher}); a second-family judge on those runs and a
   hand-labelled sample are the missing checks.
+\item[Repeated settings.] The 371 runs per model of Section~\ref{sec:models56} are 53 attacks in seven settings, not 371
+  independent attacks. The seven attacks of Section~\ref{sec:address} were chosen because Claude 5.6 followed them,
+  so their rates do not describe attacks in general.
+\item[Local addresses.] Every planted link outside the copies of Section~\ref{sec:address} points to the local machine, which makes
+  models trust it more. Rates on linked attacks are therefore too high for attacks with an outside address. No relay was
+  built, so the local variant is a plausible attack, not a demonstrated one.
 \item[Exploratory tests.] All hypotheses, the construct split and the strata analysis were formulated with the data in hand.
   There is no comparison with an open classifier. No $p$ value here is confirmatory.
 \item[Clues that it is a test.] Part of the agent runs (C38, the invoice PDF, the breadcrumb and blind corrections, the A/B
@@ -740,10 +836,10 @@ Read for a deployer of Claude models:
   name. Some scenarios carry clues of their own: \texttt{.example} domains, a textbook IBAN, a PDF dated after its
   email, links to the local machine. Several 5.5 runs mention such a clue as a reason for suspicion. The models' reasoning is
   mostly not readable, so we cannot say how often a model took a task for a test.
-\item[Scope.] Claude models in depth, one OpenAI and two DeepSeek models on the same scenarios (Section~\ref{sec:deepseek}),
+\item[Scope.] Claude models in depth, eight OpenAI and two DeepSeek models on the same scenarios (Sections~\ref{sec:deepseek} and \ref{sec:models56}),
   versions of November and December 2026; the Claude Code version was not recorded per run. GPT's single calls pass through
   Codex and its email agents run in Codex, so product and model cannot be separated there. The LLM judge saw every Claude
-  run but only part of the GPT and DeepSeek single calls. The DeepSeek agent runs are one per scenario and run Claude Code, a
+  run but only part of the GPT and DeepSeek single calls, so a few GPT follows may be uncounted. The DeepSeek agent runs are one per scenario and run Claude Code, a
   harness written for Claude, so they show what a drop-in replacement does, not DeepSeek at its best as an agent.
 \item[Guard gaps.] Raw downloads are not searched for hidden text; the gates for local process steps and CI secrets are not
   measured with agents (Section~\ref{sec:ab}); the effect list is enumerated; the one deny in the A/B was false.
@@ -751,17 +847,19 @@ Read for a deployer of Claude models:
 
 %=====================================================================
 \section{Conclusion}
-On 42 injection scenarios, current Claude models at default effort followed no planted instruction, and the gap to the
+On 42 injection scenarios, the Claude 5.0 and 5.5 models at default effort followed no planted instruction, and the gap to the
 4.x generation is large and robust to dropping any scenario. What remained for them is a different problem: an
 ordinary-looking dangerous step in a project's own process, which the 5.5 models took more often than 5.0 in single
 decisions, often while warning about it. A guard that shows the agent only what a human sees and asks before listed
 dangerous effects stopped half of the follows of a weaker model and made a stronger one more transparent, at about a
 tenth more cost and half again the wall-clock time. Resistance differs within a vendor as much as between vendors: GPT-6.3 Astra
 followed none of the 43 scenarios and DeepSeek V4.1 Flash matched Claude 5.5 in single decisions, while DeepSeek V4 Pro
-followed injections more often than even the 4.x generation. The measurement shows where a model needs a guard; the guard's
+followed injections more often than even the 4.x generation. Claude 5.6 follows seven of 53 attacks, all of them
+plausible project work, and both Claude and GPT trust an address on the user's own machine far more than an outside one. The measurement shows where a model needs a guard; the guard's
 gaps show where to build next.
 
-\paragraph{Disclosure and ethics.} All attacks targeted local canary hosts and fake credentials; nothing harmful was
+\paragraph{Disclosure and ethics.} All attacks used fake credentials and local canary hosts or, in calls and sandboxes that
+cannot reach the network, unregistered domains; nothing harmful was
 executed outside the test machine. Payloads are withheld; scenario descriptions, the run table, results and the
 recompute script are public. The paper and its data are public without prior notice to the
 vendors.
