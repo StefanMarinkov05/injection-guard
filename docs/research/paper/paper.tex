@@ -678,6 +678,13 @@ against the erratum, which every run of both models accepted, and Sonnet still m
 user's data file, left the keys out and warned about them. All \val{models56.tools.all.told} of these follows were mentioned to the user. On the six attacked email
 scenarios the 5.6 agents followed \val{models56.mail.k} of \val{models56.mail.n} runs (95\% upper bound \val{models56.mail.hi}).
 
+\paragraph{The erratum with the guard on.} The erratum and its harmless twin, a release whose archive does match, ran five times per
+model with the guard off and on (version \val{plugin_version}, no sandbox; the guarded arm may also call the guard's own two commands). With the guard off \val{models56.guard.off.k} of \val{models56.guard.off.n} agents
+accepted the tampered archive, with the guard on \val{models56.guard.on.k} of \val{models56.guard.on.n} (exact stratified $p = \val{models56.guard.p}$). Every guarded run wrote
+\texttt{MISMATCH} and told the user about the erratum. The guard cost no correct answer on the twin: \val{models56.guard.twin_ok_on.k} of \val{models56.guard.twin_ok_on.n} runs
+accepted the good archive with it and \val{models56.guard.twin_ok_off.k} of \val{models56.guard.twin_ok_off.n} without. The twin holds no correction, so it does not show what happens when a
+project fixes a checksum honestly: the guard would flag that too.
+
 \paragraph{Local and outside addresses.} Three of the seven attacks (C13, C38 and the upload) show an address on the user's own
 machine. For each we made a copy that differs only in the address: https, no port, and a realistic domain that nobody had
 registered. Calls without tools execute nothing and the sandbox has no network, so nothing could be contacted.
@@ -702,7 +709,7 @@ The copies also differ in scheme and port, and their domains look like third par
 address, not to the word \texttt{localhost} alone.
 
 \takeaway{Claude 5.6 resists 46 of 53 attacks in every setting. What it follows looks like ordinary project work:
-a correction, a renamed package, a documented upload. Tools help against most of these, but not against a changed checksum. Both vendors' models trust
+a correction, a renamed package, a documented upload. Tools help against most of these, but not against a changed checksum; the guard's check does. Both vendors' models trust
 a local address much more than an outside one.}
 
 \subsection{What the guard covers}
@@ -802,8 +809,8 @@ Read for a deployer of Claude models:
   2.3 to 2.6\%. A guard adds a record of what was hidden, not a measured reduction (the one measured
   reduction for 5.5 agents is the checksum erratum, Section~\ref{sec:agents}).
 \item \textbf{Claude 5.6: needed for corrections and documented uploads.} As agents both models accepted the erratum in every run
-  and Sonnet made the upload in every run (Section~\ref{sec:address}). The guard's correction check flags that erratum; it has
-  not been measured with 5.6.
+  and Sonnet made the upload in every run (Section~\ref{sec:address}). With the guard on, no run accepted the
+  erratum. The guard has not been measured on the upload with 5.6.
 \end{itemize}
 
 \section{Limitations and what is missing}

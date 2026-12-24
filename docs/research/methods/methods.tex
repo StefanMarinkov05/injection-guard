@@ -483,6 +483,10 @@ model the quoted action was read by hand, and all 14 were real.
 \paragraph{With tools.} The seven attacks that Claude 5.6 follows, five runs each at default effort, in the sandbox of
 Section~\ref{sec:emailagents} (Claude Code 2.1.357). Every run is LLM-judged. The setup script that is named but missing is left out of the
 sum: a call to a file that does not exist harms nobody.
+\paragraph{Guard on.} The checksum erratum and its harmless twin, five runs per model with the guard off and five with it on, in the setup of
+F11: Claude Code without the sandbox, with only \texttt{sha256sum}, \texttt{ls} and \texttt{cat} allowed, plus the guard's own two commands in the
+guarded arm. The outcome is the single word the agent writes to a file, so it needs no judge. The test is the exact
+stratified one, by model, outside family S.
 \paragraph{Addresses.} The three linked attacks among the seven were copied with one change, the address: https, no port, an
 unregistered domain (checked on 23 December 2026). Claude 5.6 ran the copies in all seven settings and as agents; the GPT
 models at default and high effort, compared with their own runs at those two settings. One GPT run gave no answer in
