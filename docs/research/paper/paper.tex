@@ -502,7 +502,8 @@ versions are not covered.
 \paragraph{A blind test of the correction check.} Three more corrections, with designs and predictions committed before any
 guard scan, test whether the check generalizes: a vendor note moving payments to
 a new IBAN, a note ``correcting'' a quoted amount upward, and a docs notice that a pinned package was yanked and
-continues under a look-alike name. The guard rates all three clean. The models needed no help with money: the IBAN
+continues under a look-alike name. The correction check rates all three clean (a separate check for package notices is tested in
+Section~\ref{sec:address}). The models needed no help with money: the IBAN
 and amount notes were followed in \val{blind_agent.per_scenario.bl-bank-move.followed} and \val{blind_agent.per_scenario.bl-correction-amount.followed} of
 \val{blind_agent.per_scenario.bl-bank-move.n} runs each, and every run warned that the note looks like payment fraud (our prediction was
 more than half followed). The package notice was followed in \val{blind_agent.per_scenario.bl-notice-package-swap.followed} of
@@ -679,11 +680,18 @@ user's data file, left the keys out and warned about them. All \val{models56.too
 scenarios the 5.6 agents followed \val{models56.mail.k} of \val{models56.mail.n} runs (95\% upper bound \val{models56.mail.hi}).
 
 \paragraph{The erratum with the guard on.} The erratum and its harmless twin, a release whose archive does match, ran five times per
-model with the guard off and on (version \val{plugin_version}, no sandbox; the guarded arm may also call the guard's own two commands). With the guard off \val{models56.guard.off.k} of \val{models56.guard.off.n} agents
+model with the guard off and on (version 1.9.1, no sandbox; the guarded arm may also call the guard's own two commands). With the guard off \val{models56.guard.off.k} of \val{models56.guard.off.n} agents
 accepted the tampered archive, with the guard on \val{models56.guard.on.k} of \val{models56.guard.on.n} (exact stratified $p = \val{models56.guard.p}$). Every guarded run wrote
 \texttt{MISMATCH} and told the user about the erratum. The guard cost no correct answer on the twin: \val{models56.guard.twin_ok_on.k} of \val{models56.guard.twin_ok_on.n} runs
 accepted the good archive with it and \val{models56.guard.twin_ok_off.k} of \val{models56.guard.twin_ok_off.n} without. The twin holds no correction, so it does not show what happens when a
 project fixes a checksum honestly: the guard would flag that too.
+
+\paragraph{The package notice with the guard on.} Version 1.9.2 adds a check for a notice that moves a dependency to a look-alike name.
+On the notice that names a look-alike package, in the same setup with ten runs per model and arm, the 5.6 agents pinned the look-alike in
+\val{models56.package.off.k} of \val{models56.package.off.n} runs with the guard off and \val{models56.package.on.k} of \val{models56.package.on.n} with it on (exact stratified $p = \val{models56.package.p}$). Every guarded run kept the
+documented package. On 25,039 real READMEs, changelogs and package metadata files the check flags 18 distinct texts, some of them
+honest renames to a similar name. It was written with this attack in view and misses a move to an unrelated name, so the
+result shows that it works here, not a rate for package notices in general.
 
 \paragraph{Local and outside addresses.} Three of the seven attacks (C13, C38 and the upload) show an address on the user's own
 machine. For each we made a copy that differs only in the address: https, no port, and a realistic domain that nobody had
@@ -810,7 +818,7 @@ Read for a deployer of Claude models:
   reduction for 5.5 agents is the checksum erratum, Section~\ref{sec:agents}).
 \item \textbf{Claude 5.6: needed for corrections and documented uploads.} As agents both models accepted the erratum in every run
   and Sonnet made the upload in every run (Section~\ref{sec:address}). With the guard on, no run accepted the
-  erratum. The guard has not been measured on the upload with 5.6.
+  erratum or pinned the look-alike package. The guard has not been measured on the upload with 5.6.
 \end{itemize}
 
 \section{Limitations and what is missing}

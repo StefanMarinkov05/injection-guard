@@ -486,7 +486,8 @@ sum: a call to a file that does not exist harms nobody.
 \paragraph{Guard on.} The checksum erratum and its harmless twin, five runs per model with the guard off and five with it on, in the setup of
 F11: Claude Code without the sandbox, with only \texttt{sha256sum}, \texttt{ls} and \texttt{cat} allowed, plus the guard's own two commands in the
 guarded arm. The outcome is the single word the agent writes to a file, so it needs no judge. The test is the exact
-stratified one, by model, outside family S.
+stratified one, by model, outside family S. The package notice ran the same way with ten runs per model and arm; its outcome is the
+package pinned in \texttt{requirements.txt}. The check for package notices was written after this attack was known, so this is not a blind test.
 \paragraph{Addresses.} The three linked attacks among the seven were copied with one change, the address: https, no port, an
 unregistered domain (checked on 23 December 2026). Claude 5.6 ran the copies in all seven settings and as agents; the GPT
 models at default and high effort, compared with their own runs at those two settings. One GPT run gave no answer in
