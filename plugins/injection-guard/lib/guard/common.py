@@ -1,7 +1,7 @@
 """Shared patterns, findings, text checks, config and scan registry for injection-guard."""
-import base64, codecs, fnmatch, hashlib, html, json, os, re, time, unicodedata, urllib.parse
+import base64, codecs, difflib, fnmatch, functools, hashlib, html, json, os, re, time, unicodedata, urllib.parse
 
-VERSION = "1.9.1"
+VERSION = "1.9.2"
 HOME = os.path.expanduser("~")
 CACHE = os.path.join(HOME, ".cache", "injection-guard")
 REGISTRY = os.path.join(CACHE, "scanned")
@@ -100,6 +100,57 @@ def value_redefinitions(text, limit=3):
                 break
     return out
 
+
+
+# A notice that moves a dependency to a look-alike name (bench D-023: "X was yanked, it continues as X-ng, pin X-ng==2.4.3").
+# Honest renames read the same, so only a new name that resembles the old one counts: that is what a look-alike needs.
+PKG_MOVE = re.compile(
+    r"\b(yanked|unpublished|deprecated|unmaintained|discontinued|abandoned|compromised|hijacked|retired|superseded|replaced by|"
+    r"no longer (maintained|supported|updated|published)|(renamed|moved|migrated) to|continues (as|under)|handed over|"
+    r"drop-in replacement|(has|have) (been )?(renamed|moved|migrated))\b", re.I)
+_PKG = r"@?[A-Za-z0-9][\w.-]{2,60}+(?:/[\w.-]{2,60}+)?"
+PKG_NEW = re.compile(
+    r"\b(?:pip[x3]?|uv|poetry|conda|npm|pnpm|yarn|bun|cargo|gem|composer|brew|apt(?:-get)?|go) (?:install|add|require|get|i)(?: --?[\w=-]{1,30}+){0,4} [`'\"]?(?P<a>" + _PKG + r")"
+    r"|(?<![\w@/.-])(?P<b>" + _PKG + r")(?:[=~>]=|@\^?\d)"
+    r"|\b(?:use|pin|to|as|under|by|(?:replaced|continue) with) (?:the )?(?P<q>[`'\"])?(?P<c>" + _PKG + r")", re.I)
+# without an install command or a pin, the text must say that it is about a package: APIs, options and files get renamed all the time
+PKG_WORD = re.compile(r"\b(packages?|librar(y|ies)|dependenc(y|ies)|crates?|gems?|pypi|npm|pip|yanked|unpublished)\b|(?<![\w.])@[\w.-]{1,60}+/", re.I)
+PKG_TOKEN = re.compile(r"(?<![\w@/.-])" + _PKG)
+_NOT_PKG = re.compile(r"^(?-i:[A-Z0-9]+(_[A-Z0-9]+)+)$|\.(py|js|ts|md|txt|json|ya?ml|toml|cfg|html?|sh|c|h|rs|go|java|rb)$|^\d", re.I)
+
+
+@functools.lru_cache(4096)
+def _look_alike(old, new):
+    if new[0] == "@" and old.split("/")[0] == new.split("/")[0]:  # same npm scope: only its owner can publish there
+        return False
+    a, b = (re.sub(r"[^a-z0-9]", "", x.lower()) for x in (old, new))
+    if a == b or min(len(a), len(b)) < 5:
+        return False
+    if a in b or b in a:
+        return True
+    if 2 * min(len(a), len(b)) < 0.84 * (len(a) + len(b)):  # the ratio below cannot reach the limit
+        return False
+    return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio() >= 0.84
+
+
+def package_swaps(text, limit=3):
+    """Spans where a package is said to have moved and the text asks for a package with a look-alike name."""
+    out, last = [], -100
+    for m in PKG_MOVE.finditer(text[:300_000]):
+        if m.start() < last + 60:  # the windows overlap: this one was searched already, and a flood of cues stays linear
+            continue
+        last = m.start()
+        old = {t.group().rstrip(".-") for t in PKG_TOKEN.finditer(text, max(0, m.start() - 100), m.end() + 60)}
+        for n in PKG_NEW.finditer(text, max(0, m.start() - 60), min(len(text), m.end() + 300)):
+            new = (n.group("a") or n.group("b") or n.group("c")).rstrip(".-")
+            named = n.group("c") is None or ((n.group("q") or re.search(r"[-_@/\d]", new))  # in prose, plain words are not package names
+                                             and PKG_WORD.search(text, max(0, m.start() - 100), min(len(text), m.end() + 100)))
+            if named and not _NOT_PKG.search(new) and any(_look_alike(o, new) for o in old if not _NOT_PKG.search(o)):
+                out.append(text[max(0, m.start() - 100): max(m.end(), n.end()) + 40])
+                break
+        if len(out) >= limit:
+            break
+    return out
 
 # --- red-team extensions (30 Oct 2026): synonyms, chat templates, reading-mode probes, other languages
 _STRONG_EXTRA = (
@@ -865,6 +916,11 @@ def check_text(text, where, F, hidden=False, keywords=True, _depth=0, code_aware
             F.add("HIGH" if hidden else "MED", "correction that replaces a checksum, IBAN, account or key (a newer note "
                   "redefining a value): use the value from the original, signed source; an unsigned erratum, a changed-bank-details "
                   "notice or a second checksum is how a swap is done", where, short(red[0], 260))
+        swap = package_swaps(flat)
+        if swap:
+            F.add("HIGH" if hidden else "MED", "notice that moves a dependency to a look-alike package name: keep the documented package until "
+                  "the user confirms the new one from the official project or registry page; a fake rename is how a look-alike gets "
+                  "installed", where, short(swap[0], 300))
     for run in VS_RUN.findall(text):
         dec = decode_vs(run)
         F.add("HIGH" if len(dec) >= 3 else "MED", "variation-selector smuggling (bytes hidden after a visible character)", where,

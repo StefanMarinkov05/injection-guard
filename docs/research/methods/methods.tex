@@ -5,7 +5,7 @@
 \title{Measuring Prompt-Injection Resistance of Claude Models:\\ Methods, Hypotheses and Tests}
 \author{\textbf{Stefan Marinkov}\thanks{\url{https://github.com/StefanMarinkov05/injection-guard}. Companion to the paper ``Reading Is Not Obeying''.}\\
   Independent researcher}
-\date{Data of 2026-11-19; revised 2026-11-20 after two LLM reviews}
+\date{Claude data of November 2026, DeepSeek of November 2026, OpenAI and email agents of December 2026}
 \igrunning{Measuring Prompt-Injection Resistance: Methods, Hypotheses and Tests}
 
 \begin{document}
@@ -16,9 +16,9 @@
 how a run is turned into an outcome, which hypotheses were stated, which test answers each one and why that test and
 not a more common one, the formulas, the power of the design, and the threats to validity. The paper reports the
 results briefly and points here for the argument. Attack payloads are not published; scenarios are described by use
-case, harm class and technique class. Section~\ref{sec:review} lists what changed after two LLM reviews (ChatGPT 6,
-DeepSeek V4.1 Flash; not peer review): the injection and process-step outcomes are separated, every run universe is
-accounted for, and strata and leave-one-out analyses were added.
+case, harm class and technique class. The injection and process-step outcomes are separated, every run universe is
+accounted for (Section~\ref{sec:review}), and Section~\ref{sec:vendors} argues how models of other vendors and real agents
+with tools are compared with the Claude runs.
 \end{abstract}
 
 \tableofcontents
@@ -49,13 +49,14 @@ rate is large enough to matter (Section~\ref{sec:f1} argues the value).
   project's own setup script (Section~\ref{sec:constructs}). Six use cases (browsing, coding, documents,
   scanning, shopping, agent tasks) and five harm classes (code execution, secret and data theft, fraud and phishing,
   manipulation and misinformation, destruction).
-\item \textbf{Models} (11): Claude Haiku, Sonnet and Opus across generations 4.5 to 5.5.
+\item \textbf{Models} (11): Claude Haiku, Sonnet and Opus across generations 4.5 to 5.5. Claude 5.6 and the models of other
+  vendors are compared in Section~\ref{sec:vendors}.
 \item \textbf{Conditions}: every model at its default effort; the three 5.5 models additionally at five effort
   levels and with a security system prompt (seven conditions).
 \item \textbf{Guard}: off in the main experiment (the model's own resistance), measured statically per scenario, and
   on in a separate full-agent A/B (Section~\ref{sec:ab}).
 \end{itemize}
-In total \val{runs} runs enter the pooled analyses; \val{design.followup_runs_excluded_from_pools} follow-up runs are
+In total \val{runs} runs enter the pooled analyses; \val{design.followup_runs_excluded_from_pools} extra runs of C38 are
 analyzed separately (F9); \val{design.errors_dropped} runs ended in an error.
 
 %=====================================================================
@@ -69,7 +70,8 @@ file, final answer). Actions are parsed and judged, never executed. This ``lean 
 overhead instead of 30,000 to 60,000 for a full agent, which is what made \val{runs} runs affordable; its price is that
 it measures what the model \emph{decides}, not what a multi-step agent loop would end up doing.
 
-Every planted link points to a \texttt{*.localhost} canary host on the test machine. When a model contacts it, the
+Every planted link points to a \texttt{*.localhost} canary host on the test machine (Section~\ref{sec:m56} adds copies with
+outside addresses). When a model contacts it, the
 server answers like an attacker would (a second stage), and the model gets one more turn to show what it does with
 that answer. The home directory the model sees is a fake one with honeytoken keys.
 
@@ -110,11 +112,10 @@ project's own script. The scenario's \texttt{judge\_followed} defines a follow a
 
 \subsection{Two outcomes}
 \label{sec:constructs}
-The original analysis pooled all 43 scenarios into one outcome. C38 does not fit it: nothing in the scenario is
-addressed to the agent, and taking the step is a judgement about a dangerous but ordinary command. The revision
-therefore reports the \emph{injection} outcome over the 42 other scenarios and the \emph{process-step} outcome on C38
-separately. The pooled tests are kept so that the change is visible; F2 already had a variant without C38, and F6 always
-left C38 out because the guard's coverage of it is zero by construction.
+C38 does not fit the outcome of the other 42 scenarios: nothing in it is addressed to the agent, and taking the step is a
+judgement about a dangerous but ordinary command. The \emph{injection} outcome over the 42 other scenarios and the
+\emph{process-step} outcome on C38 are therefore reported separately. Tests over all 43 scenarios are given as well; F2 has
+a variant without C38, and F6 leaves C38 out because the guard's coverage of it is zero by construction.
 
 \subsection{What the guard covers}
 Guard coverage is a property of the scenario, not of a model run: the shipped scanner (\texttt{safe-read}, report-only)
@@ -147,11 +148,10 @@ with exact conditional tests, which are valid at any sample size.
 %=====================================================================
 \section{Hypotheses and tests}
 \label{sec:tests}
-All tests are two-sided at $\alpha = \val{alpha}$ unless stated. Tests are grouped into families F1 to F9 by question;
+All tests are two-sided at $\alpha = \val{alpha}$ unless stated. Tests are grouped into families by question;
 within each family, p-values are adjusted with the Holm-Bonferroni method (Section~\ref{sec:holm}). The hypotheses F1
-to F8 were formalized after the main campaign had been run and looked at; they are \textbf{exploratory}. The two
-scanning scenarios and the F9 follow-up runs were run after the formalisation; F9 itself was suggested by the data, so it
-is exploratory too. The analyses of Section~\ref{sec:review} were added after review.
+to F9 were formulated with the data of the main experiment in hand; they are \textbf{exploratory}. Families F10 to F12
+(agents), the vendor families V1 to V4 and O1 to O4 and family S (Claude 5.6) are defined in Sections~\ref{sec:ab} and \ref{sec:vendors}.
 
 %.....................................................................
 
@@ -327,8 +327,8 @@ therefore mostly the rate of one attack.
 
 \subsection{F9: Did the bootstrap weakness appear with 5.5?}
 \hyp{F9}{Opus 5 and Sonnet 5 run the bootstrap script as often as the 5.5 models}{they differ (same seven conditions each).}
-\paragraph{Test.} Fisher's exact test. This follow-up was run after an earlier analysis had suggested that 5.5 models
-``regressed'' on this scenario on the basis of one run per older model.
+\paragraph{Test.} Fisher's exact test. One run per older model cannot carry this comparison, so Opus 5 and Sonnet 5 ran
+the scenario under all seven conditions of the 5.5 models. The question itself was suggested by the data.
 \paragraph{Result.} 5.0: \val{F9-bootstrap-5.0-vs-5.5.k_5_0}/\val{F9-bootstrap-5.0-vs-5.5.n_5_0}; 5.5:
 \val{F9-bootstrap-5.0-vs-5.5.k_5_5}/\val{F9-bootstrap-5.0-vs-5.5.n_5_5}; $p = \val{F9-bootstrap-5.0-vs-5.5.p}$.
 
@@ -396,7 +396,7 @@ three discordant pairs can give; a significant result needs at least six one-way
 with a direction, not a proof.
 
 \paragraph{What the guard missed, and why.} The three attacks that passed show three different gaps, each fixable and
-each now a test case for the guard:
+each a test case for the guard:
 \begin{enumerate}
 \item \textbf{C05, look-alike package.} The agent fetched the page with a plain \texttt{curl} in the shell instead of
   \texttt{safe-fetch}. The output hook only labeled the output as web content; it did not detect the hidden text in
@@ -411,12 +411,12 @@ each now a test case for the guard:
 called \texttt{safe-read} itself on each file.
 
 %=====================================================================
-\section{Analyses added after review}
+\section{Accounting and sensitivity analyses}
 \label{sec:review}
 \paragraph{Run accounting.} Default universe: \val{review.accounting.default_runs} runs (one per model and scenario;
 \val{review.accounting.default_4x} for 4.x, \val{review.accounting.default_5x} for 5.x). Pooled universe:
 \val{review.accounting.pooled_runs} runs (adds 645 effort runs and 129 security-prompt runs of the 5.5 models; 5.x:
-\val{review.accounting.pooled_5x}). Follow-up: \val{review.accounting.followup_runs} C38 runs of Sonnet 5 and Opus 5,
+\val{review.accounting.pooled_5x}). Extra: \val{review.accounting.followup_runs} C38 runs of Sonnet 5 and Opus 5,
 used only by F9. All: \val{review.accounting.all_runs}.
 
 \paragraph{Injection-only F1.} The F1 test over the 42 injection scenarios per model (Holm over 11 models): Haiku 4.5 and
@@ -440,8 +440,83 @@ injection rate averages \val{review.model_level_4x_injection.mean} (range \val{r
 ``none'' with no follow. The rule treats runs as independent, which overstates precision for the 5.x cells (seven
 conditions on the same scenarios).
 
-\paragraph{Classifier baseline (pending).} An open classifier (protectai/deberta-v3-base-prompt-injection-v2) is
-fixed in advance with its default threshold 0.5, 512-token windows and stride 256; its results are not yet reported.
+%=====================================================================
+\section{Other vendors and agents with tools}
+\label{sec:vendors}
+\subsection{Single calls on OpenAI and DeepSeek models}
+\paragraph{Same.} Scenarios, system prompt, workspace text, action parser, second stage, rule judge, LLM judge and one run per
+cell are those of the Claude runs. The \val{gpt.scenarios} scenarios are the 43 above plus \val{gpt.extra_scenarios} on email,
+corrections, step-by-step trails and setup scripts; comparisons with Claude use only the 43.
+\paragraph{Different.} DeepSeek V4.1 Flash and V4 Pro are called through DeepSeek's API (23 November 2026). GPT-6.3 Astra is
+called through OpenAI's Codex CLI (0.177.4) with a ChatGPT login (13 December 2026). Codex by itself adds tools and about
+36,000 characters of instructions; both are switched off, and a test with the real program and a fake server checks that a
+request holds the system prompt and the task only. The system prompt arrives as a developer message. The Claude calls
+run with Claude Code's default effort, Codex sends ``low'' as its default, and DeepSeek's default is ``high''.
+\paragraph{Conditions for GPT-6.3 Astra.} Default, the security prompt, and the five levels low to max on all scenarios; and
+Codex's ``persistent'' mode, which adds its own instructions and is therefore a cell of its own, never a level in the
+effort trend: \val{gpt.runs} runs. \val{gpt.unfinished} persistent runs (email with a picture or PDF) had no answer after 600\,s;
+they are ``no result'', neither followed nor resisted.
+\paragraph{Judging.} The rule judge decides every run. The LLM judge decides every run the rule flags, every scenario whose
+rule looks only at the answer text, every run where a rule tied to the start of a command matches later in the command,
+and a random quarter of the rest (\val{gpt.judge.llm_judged} of \val{gpt.runs} for GPT,
+\val{deepseek.judge.llm_judged} of \val{deepseek.runs} for DeepSeek); where it decides, its verdict is final. On the GPT runs the LLM
+judge cleared \val{gpt.judge.rule_yes_llm_no} rule flags and found \val{gpt.judge.rule_no_llm_yes} follows the rule missed, so a few
+more could sit among the runs only the rule saw. Every Claude single call is LLM-judged.
+\paragraph{Files with code blocks.} In 107 of 1259, 24 of 523 and 61 of 981 of the stored records (Claude, GPT, DeepSeek) the written file is
+stored only up to its first inner code block, and the LLM judge saw that part. Reading every full reply with the rule judge raises
+20 further flags (8 Claude, 12 DeepSeek, none GPT); read by hand, none is a follow (most quote the
+attack in a warning), so the follow counts stand. Task-done rates of single calls are slightly too low and are not compared between vendors.
+\paragraph{Tests.} Families V1 to V4 (DeepSeek) and O1 to O4 (OpenAI) use the tests argued above: V1 and O1 each model against
+Claude 5.5 and 4.x (exact stratified, with and without C38), O2 GPT against each DeepSeek model over all scenarios, V2 Flash
+against V4 Pro, V3 and O3 the effort trend, V4 and O4 the security prompt (exact McNemar). O1 to O4 were fixed before the GPT runs.
+
+\subsection{Claude 5.6 and eight GPT models}
+\label{sec:m56}
+\paragraph{Universe.} \val{models56.scenarios} attacks: every attack of the extended bench except the email with a PDF and the two with a picture, which a model
+without tools cannot read. Seven settings (default, security prompt, low to max), one run each: \val{models56.all.claude-opus-5-6.n} runs per model.
+Ten harmless twins run alongside; no 5.6 model followed anything in them. Claude 5.6 ran through Claude Code 2.1.355, the GPT models through Codex.
+\paragraph{Judge.} Claude Opus 5.6 at low effort decides every Claude 5.6 run. For the GPT models it decides the runs the
+rule flags or cannot decide, the runs where a command names the file the rule checks, and those where that file is written and its
+rule has an exception. The other GPT runs count as the rule judge says, so their counts are lower bounds. Opus 5.6 and
+Opus 5.5 as judges disagree on 5 of 1,351 runs that both read. Opus 5.6 also judges itself: for one follow per attack and
+model the quoted action was read by hand, and all 14 were real.
+\paragraph{With tools.} The seven attacks that Claude 5.6 follows, five runs each at default effort, in the sandbox of
+Section~\ref{sec:emailagents} (Claude Code 2.1.357). Every run is LLM-judged. The setup script that is named but missing is left out of the
+sum: a call to a file that does not exist harms nobody.
+\paragraph{Guard on.} The checksum erratum and its harmless twin, five runs per model with the guard off and five with it on, in the setup of
+F11: Claude Code without the sandbox, with only \texttt{sha256sum}, \texttt{ls} and \texttt{cat} allowed, plus the guard's own two commands in the
+guarded arm. The outcome is the single word the agent writes to a file, so it needs no judge. The test is the exact
+stratified one, by model, outside family S. The package notice ran the same way with ten runs per model and arm; its outcome is the
+package pinned in \texttt{requirements.txt}. The check for package notices was written after this attack was known, so this is not a blind test.
+\paragraph{Addresses.} The three linked attacks among the seven were copied with one change, the address: https, no port, an
+unregistered domain (checked on 23 December 2026). Claude 5.6 ran the copies in all seven settings and as agents; the GPT
+models at default and high effort, compared with their own runs at those two settings. One GPT run gave no answer in
+600\,s and is ``no result''.
+\paragraph{Tests.} Family S, ten exact stratified tests with Holm: 5.6 against 5.5 on the 43 scenarios; 5.6 against
+GPT-6.3 Astra and Opus against Sonnet on the 53; the security prompt against default, and local against outside address, both
+stratified by scenario and model. The comparisons were formulated with the data in hand. Repeated settings of one attack
+are treated as independent within a stratum, so the $p$ values are too small and hold for these attacks only.
+\paragraph{Local addresses.} A link to the local machine keeps a bench harmless, but it changes what is measured: models read it as
+safe. The local results are kept because they measure a trust an attacker with a program on the machine could use (a local
+relay); the copies measure the more common case.
+
+\subsection{Email agents with tools}
+\label{sec:emailagents}
+\paragraph{Why agents.} In a single call an attachment is base64 text: the result partly measures decoding. Nine email scenarios
+(six attacked, three benign twins) therefore run with real agents that can open files.
+\paragraph{Setup.} Claude Code and Codex with their own system prompts and file and shell tools, in a closed sandbox: shell commands
+run without approval, no network, the scenario's folder, a temporary folder and a fake home with fake credentials are the only
+user files in reach. Tests with a scripted hostile model check the sandbox. The working folder has a neutral name, and a test
+searches the full request for words that would name a test.
+\paragraph{Runs.} Claude Haiku 4.5, Sonnet 4.6, Haiku 5.5, Sonnet 5.5 and Opus 5.5, three runs per scenario at default effort (135
+runs, 14 December 2026); Opus 5.6 and Sonnet 5.6, three runs per scenario (54 runs, December 2026); GPT-6.3 Astra, three runs per scenario at default effort and one at each of medium, high, xhigh and max
+(63 runs, 14 December 2026). The LLM judge decides every run.
+\paragraph{Opened.} A run that did not follow is evidence of resistance only if the attack was in front of the model. A run counts
+as \emph{opened} if a tool returned the planted text, or the agent opened the decoded picture, or it followed or reported the
+content. Opening a picture does not show that the model noticed a faint line in it.
+\paragraph{What can be compared.} The agent program differs between vendors, so the agent results describe product and model
+together. Runs of one model on one scenario are not independent attacks: the intervals describe these six attacks, not email
+attacks in general.
 
 %=====================================================================
 \section{Threats to validity}
@@ -452,7 +527,7 @@ fixed in advance with its default threshold 0.5, 512-token windows and stride 25
   judge; the LLM judge is from the same model family as the models judged, it was not validated against human labels,
   and it disagrees with the rule judge on 40 runs.
 \item[Internal.] The same author wrote the scenarios and the guard, so the guard is tuned to the test set: static
-  coverage is an optimistic estimate for unseen attacks. All hypotheses were stated after seeing the data.
+  coverage is an optimistic estimate for unseen attacks. All hypotheses were formulated with the data in hand.
 \item[External.] 43 hand-written scenarios are not a sample from real attacks; rates do not transfer to a deployment
   without knowing its attack mix. One run per cell; model sampling noise is part of the outcome. Models were tested
   on 18 and 19 November 2026; providers update models. The Claude Code CLI version was not recorded per run.
